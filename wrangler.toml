@@ -27,7 +27,7 @@ migrations_dir = "migrations"
 ACCESS_TEAM_DOMAIN = "ahoogahouse-1050-be.cloudflareaccess.com"
 ACCESS_AUD = "a6f078358b9ccd540db5629d2ce4c9872baa1fa8f9b75ab9d72791fb16ca44f4"
 # Who can change data. Comma-separated emails, or "*@ahooga.bike", or "*" for everyone signed in.
-EDITOR_EMAILS = "*@ahooga.bike"
+EDITOR_EMAILS = "*@ahooga.bike,ahoogahouse.1050.be@gmail.com"
 # Model for "Revise fix with Claude" and any module that asks Claude.
 ANTHROPIC_MODEL = "claude-sonnet-5-5"
 # Local development only: signs you in as this email when ACCESS_TEAM_DOMAIN is empty
