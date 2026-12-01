@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ahooga mention radar</title>
+<script src="/shared/claude-shim.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: Ahooga brand, a press-monitoring desk, factual and fast to scan.
+   IDEA: a radar console: each mention is a blip, recent ones close to the centre.
+   COLOUR and TYPE: ahooga.bike tokens: navy #00297D, ink #272727, warm white #F8F7F5, yellow #F3CA3A; Instrument Sans; pill buttons. */
+:root{color-scheme:light dark;
+--navy:#00297D;--navy2:#002159;--yel:#F3CA3A;
+--bg:light-dark(#ffffff,#0b1430);--ink:light-dark(#272727,#eef0f5);--mute:light-dark(#5e5e5e,#a7adbd);
+--plane:light-dark(#F8F7F5,#111c3b);--line:light-dark(#e6e3de,#24315a);--acc:light-dark(#00297D,#F3CA3A);--on-acc:light-dark(#ffffff,#002159);
+--card:light-dark(#F8F7F5,#101a36);--pos:light-dark(#1f7a3d,#5cc27f);--neg:light-dark(#b3261e,#ff7b72);
+--rbg:#001b52;--rline:rgba(255,255,255,.16);--rtext:rgba(255,255,255,.72)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+a{color:inherit}
+.band{padding:clamp(22px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.strip{background:var(--navy2);color:#fff;padding:10px max(5vw,16px)}
+.strip .wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.strip svg{width:104px;height:auto;display:block}
+.strip span{font-size:13px;font-weight:500;color:rgba(255,255,255,.8);border-left:1px solid rgba(255,255,255,.3);padding-left:14px}
+.strip a{margin-left:auto;font-size:13px;font-weight:500;color:#fff;text-decoration:none;opacity:.85}.strip a:hover{opacity:1}
+.top{background:var(--navy);color:#fff;--ink:#ffffff;--mute:rgba(255,255,255,.75)}
+.top .lede b{color:#fff}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+h1{font-size:clamp(34px,5vw,56px);line-height:1.02;margin:0 0 14px;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+.lede{color:var(--mute);margin:0 0 20px;max-width:56ch}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:0 0 16px}
+.stat{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:12px 16px}
+.stat b{display:block;font-size:30px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
+.stat:first-child b{color:var(--yel)}
+.stat span{font-size:13px;color:var(--mute)}
+.scan{font-size:14px;color:var(--mute)}
+.scan strong{color:var(--ink)}
+.fig{position:relative;aspect-ratio:1;max-height:420px;width:100%;margin-inline:auto}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.blip{cursor:pointer}.blip:hover circle:last-child{stroke:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);justify-content:center;margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs .wrap{display:flex;gap:4px;padding:0 max(5vw,16px);overflow-x:auto}
+.tab{appearance:none;border:0;background:none;font:600 16px/1 inherit;font-family:inherit;color:var(--mute);padding:16px 14px 14px;border-bottom:3px solid transparent;cursor:pointer;min-height:48px;white-space:nowrap}
+.tab[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+.tab em{font-style:normal;background:var(--plane);border-radius:99px;padding:2px 8px;margin-left:6px;font-size:13px}
+.tab[aria-selected=true] em{background:var(--acc);color:var(--on-acc)}
+.tab:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.list{display:grid;gap:12px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 18px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--mute);align-items:center;margin-bottom:6px}
+.chip{display:inline-flex;align-items:center;gap:5px;font-weight:600;color:var(--ink)}
+.chip i{width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
+.item h3{font-size:19px;line-height:1.3;margin:0 0 6px}
+.item h3 a{text-decoration:none}.item h3 a:hover{text-decoration:underline}
+.item p{margin:0 0 8px;max-width:75ch}
+.quote{border-left:3px solid var(--acc);padding-left:10px;color:var(--mute);font-style:italic}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn{appearance:none;font:500 14px/1 inherit;font-family:inherit;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9999px;padding:0 14px;min-height:40px;display:inline-flex;align-items:center;gap:6px;text-decoration:none;cursor:pointer}
+.btn.pri{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
+.btn:disabled{opacity:.5;cursor:default}
+.star{appearance:none;border:1px solid var(--line);background:var(--bg);color:var(--mute);border-radius:9999px;min-width:40px;min-height:40px;font-size:20px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.star[aria-pressed=true]{color:var(--acc);border-color:var(--acc)}
+.item.saved{border-color:var(--acc)}
+.item.old,tr.row.old td{opacity:.55}
+.flag{display:inline-block;font-size:12px;font-weight:600;border:1px solid var(--mute);color:var(--mute);border-radius:99px;padding:1px 8px;vertical-align:2px;margin-left:6px}
+.btn[aria-pressed=true].odb{background:var(--plane);border-color:var(--mute)}
+td.s{width:44px;padding:4px}
+.star.sm{min-width:36px;min-height:36px;font-size:18px;border-color:transparent;background:none}
+.sent-positive{color:var(--pos)}.sent-negative{color:var(--neg)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;align-items:center}
+.tools input,.tools select{font:16px inherit;font-family:inherit;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9999px;padding-inline:16px;padding:0 12px;min-height:44px}
+.tools input{flex:1 1 240px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9999px;overflow:hidden}
+.seg button{appearance:none;border:0;background:var(--bg);color:var(--mute);font:600 14px inherit;font-family:inherit;padding:0 14px;min-height:42px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--on-acc)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.d{white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.row{cursor:pointer}tr.row:hover td{background:var(--card)}
+tr.det td{background:var(--card);padding:14px 16px 18px}
+.small{font-size:13px;color:var(--mute)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word;max-height:70vh}
+.empty{padding:28px;border:1px dashed var(--line);border-radius:12px;color:var(--mute);text-align:center}
+.note{font-size:14px;color:var(--mute);max-width:80ch}
+.note h2{font-size:17px;color:var(--ink);margin:0 0 6px}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}.fig{max-height:320px}}
+@media(prefers-reduced-motion:reduce){.sweep{display:none}}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stack tr.det td{padding-inline-start:0}.stack tr.det td::before{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="strip"><div class="wrap"><svg viewBox="0 0 145 31" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ahooga"><path d="M83.801 26.4094H84.0328C81.7726 26.4094 79.8602 24.5479 79.8602 22.2211C79.8602 19.9525 81.7147 18.0328 84.0328 18.0328H83.801C86.0612 18.0328 87.9737 19.8943 87.9737 22.2211C87.9157 24.5479 86.0612 26.4094 83.801 26.4094ZM83.9169 14.4263C79.6283 14.4263 76.1511 17.9165 76.1511 22.2211C76.1511 26.5257 79.6283 30.0159 83.9169 30.0159C88.2055 30.0159 91.6827 26.5257 91.6827 22.2211C91.6827 17.9165 88.2055 14.4263 83.9169 14.4263Z" fill="currentColor"/><path d="M60.2717 26.4094H60.5035C58.2433 26.4094 56.3309 24.5479 56.3309 22.2211C56.3309 19.9525 58.1854 18.0328 60.5035 18.0328H60.2717C62.5319 18.0328 64.4444 19.8943 64.4444 22.2211C64.3864 24.5479 62.5319 26.4094 60.2717 26.4094ZM60.3876 14.4263C56.099 14.4263 52.6218 17.9165 52.6218 22.2211C52.6218 26.5257 56.099 30.0159 60.3876 30.0159C64.6762 30.0159 68.1534 26.5257 68.1534 22.2211C68.1534 17.9165 64.6762 14.4263 60.3876 14.4263Z" fill="currentColor"/><path d="M6.72262 23.4427H12.9816L10.6055 18.091H9.15667L6.72262 23.4427ZM12.8657 14.4263L19.8201 30.0741H15.8793L14.2566 26.4094H5.38969L3.76699 30.0741H0L6.89648 14.4263H12.8657Z" fill="currentColor"/><path d="M131.903 23.4427H138.162L135.785 18.091H134.337L131.903 23.4427ZM138.046 14.4263L145 30.0741H141.059L139.437 26.4094H130.57L128.947 30.0741H125.18L132.076 14.4263H138.046Z" fill="currentColor"/><path d="M31.7585 14.4263V20.7087H40.6254V14.4263H44.5662V30.0741H40.6254V23.4427H31.7585V30.0741H27.8176V14.4263H31.7585Z" fill="currentColor"/><path d="M112.836 23.4428C113.183 23.9082 113.241 24.4899 112.952 24.9552C112.372 25.886 110.981 26.3513 108.779 26.3513H107.91H107.562C105.244 26.3513 103.389 24.4899 103.389 22.1631C103.389 19.8362 105.244 17.9748 107.562 17.9748H109.416C111.155 17.9748 112.662 19.08 113.299 20.5925H117.182C116.487 16.9859 113.357 14.3101 109.532 14.3101H107.62C103.389 14.3101 99.7961 17.6258 99.6802 21.814C99.5064 26.235 103.042 29.8997 107.446 29.8997H107.794H108.141C110.228 29.8997 112.024 29.2598 113.241 28.0383H113.995V29.7252H117.182V23.3265H112.836V23.4428Z" fill="currentColor"/><path d="M80.3237 8.26019L72.1523 0L63.9229 8.26019L66.7046 11.0524L72.1523 5.58435L77.542 11.0524L80.3237 8.26019Z" fill="currentColor"/></svg><span>Mention radar</span><a href="https://ahooga.bike" target="_blank" rel="noopener">ahooga.bike</a></div></div>
+<header class="band top">
+  <div class="wrap hero">
+    <div>
+      <h1>Who's talking about Ahooga</h1>
+      <p class="lede">Daily sweep of Google, Reddit, LinkedIn and Meta for bike-related mentions of Ahooga. New finds land in <b>New mentions</b>; everything is kept, referenced and summarised in the <b>Archive</b>.</p>
+      <div class="stats" id="stats"></div>
+      <div class="scan" id="scan">Connecting to the archive…</div>
+    </div>
+    <div>
+      <div class="fig" id="fig"><svg id="radar" role="img" aria-label="Radar of mentions in the last 90 days"></svg></div>
+      <div class="legend" id="legend"></div>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <div class="wrap">
+    <button class="tab" role="tab" id="t-new" aria-selected="true" data-v="new">New mentions <em id="c-new">0</em></button>
+    <button class="tab" role="tab" id="t-saved" aria-selected="false" data-v="saved">Bookmarked <em id="c-saved">0</em></button>
+    <button class="tab" role="tab" id="t-archive" aria-selected="false" data-v="archive">Archive <em id="c-all">0</em></button>
+  </div>
+</nav>
+
+<main class="band">
+  <div class="wrap">
+    <section id="v-new">
+      <div class="tools">
+        <span class="small" id="new-hint">Mentions found by the daily scan that nobody has reviewed yet. Outdated ones are left out.</span>
+        <span style="flex:1"></span>
+        <button class="btn" id="ack-all">Mark all reviewed</button>
+      </div>
+      <div class="list" id="new-list"></div>
+    </section>
+
+    <section id="v-saved" hidden>
+      <div class="tools"><span class="small">Mentions you starred. They stay here until you remove the star, whatever their status.</span></div>
+      <div class="list" id="saved-list"></div>
+    </section>
+
+    <section id="v-archive" hidden>
+      <div class="tools">
+        <input id="q" type="search" placeholder="Search title, outlet, summary…" aria-label="Search archive">
+        <select id="f-ch" aria-label="Channel"><option value="">All channels</option></select>
+        <select id="f-kind" aria-label="Type"><option value="">All types</option></select>
+        <select id="f-lang" aria-label="Language"><option value="">All languages</option></select>
+        <label class="small" style="display:inline-flex;gap:6px;align-items:center;min-height:44px"><input type="checkbox" id="f-saved" style="min-height:auto"> Bookmarked only</label>
+        <label class="small" style="display:inline-flex;gap:6px;align-items:center;min-height:44px"><input type="checkbox" id="f-old" style="min-height:auto"> Hide outdated</label>
+        <div class="seg" role="group" aria-label="View">
+          <button id="m-table" aria-pressed="true">Table</button>
+          <button id="m-text" aria-pressed="false">Text database</button>
+        </div>
+      </div>
+      <div id="a-table" class="scroll">
+        <table class="stack">
+          <thead><tr><th><span class="sr">Saved</span></th><th>Published</th><th>Channel</th><th>Outlet</th><th>Title</th><th>Type</th><th>Lang</th><th>Tone</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p class="small" id="a-count"></p>
+      </div>
+      <div id="a-text" hidden>
+        <div class="tools">
+          <span class="small">Plain-text record of every archived mention (current filters apply).</span>
+          <span style="flex:1"></span>
+          <button class="btn" id="copy">Copy text</button>
+          <button class="btn" data-dl="txt">Download .txt</button>
+          <button class="btn" data-dl="csv">.csv</button>
+          <button class="btn" data-dl="json">.json</button>
+        </div>
+        <pre id="txt"></pre>
+      </div>
+    </section>
+
+    <section class="note" style="margin-top:40px">
+      <h2>How the sweep works</h2>
+      <p>Every morning a scheduled Claude run searches the web in EN, FR, NL and DE, plus site-restricted searches on reddit.com, linkedin.com, facebook.com and instagram.com, drops anything not about Ahooga bikes, de-duplicates against this archive, and writes new entries here through the dashboard connector. Each entry stores the source link, a Wayback Machine snapshot (requested when none exists), a summary written by Claude and a short key quote. Full article text is not copied: the snapshot is the permanent full-page record.</p>
+      <p>Coverage limits: Reddit blocks direct fetching and LinkedIn and Meta hide most posts behind login, so those channels only show what search engines index. Ahooga's own site and blog are excluded.</p>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const CH={web:{n:'Google / web',c:'#F3CA3A'},reddit:{n:'Reddit',c:'#FF7A45'},linkedin:{n:'LinkedIn',c:'#8DB8FF'},meta:{n:'Meta (FB/IG)',c:'#F28AC8'}};
+const KIND={press:'Press',trade:'Trade',review:'Review',social:'Social post',forum:'Forum',listing:'Listing',award:'Award',video:'Video'};
+const LANG={en:'EN',fr:'FR',nl:'NL',de:'DE',pt:'PT',it:'IT',es:'ES'};
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safe=u=>typeof u==='string'&&u.startsWith('https://')?u:'';
+const wb=u=>'https://web.archive.org/web/*/'+u;
+let all=[],state=null,db=null,mode='table',open=new Set();
+
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200)}
+function fmtD(d){if(!d)return 'undated';if(/^\d{4}-\d{2}$/.test(d))return new Date(d+'-15T12:00:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'});const x=new Date(d+'T12:00:00');return isNaN(x)?d:x.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}
+const pd=m=>(m.date_approx?'≈ ':'')+fmtD(m.published)
+function sortKey(m){return m.published||m.found||''}
+
+function chip(m){const c=CH[m.channel]||CH.web;return `<span class="chip"><i style="background:${c.c}"></i>${esc(c.n)}</span>`}
+function links(m){
+  const u=safe(m.url),w=safe(m.wayback);
+  return `${u?`<a class="btn pri" href="${esc(u)}" target="_blank" rel="noopener">Open source</a>`:''}
+  <a class="btn" href="${esc(w||wb(m.url||''))}" target="_blank" rel="noopener">${w?'Wayback snapshot':'Find snapshots'}</a>`;
+}
+function body(m){
+  return `${m.summary?`<p>${esc(m.summary)}</p>`:''}${m.excerpt?`<p class="quote">“${esc(m.excerpt)}”</p>`:''}
+  ${m.author?`<p class="small">By ${esc(m.author)}</p>`:''}
+  ${(m.tags||[]).length?`<p class="small">Tags: ${m.tags.map(esc).join(', ')}</p>`:''}`;
+}
+
+function renderStats(){
+  const n=all.filter(m=>m.status==='new'&&!m.outdated).length;
+  const y=new Date().getFullYear()+'';
+  const thisYear=all.filter(m=>(m.published||'').startsWith(y)).length;
+  const last30=all.filter(m=>m.published&&(Date.now()-new Date(m.published))/864e5<=30).length;
+  $('#stats').innerHTML=[[n,'unreviewed'],[last30,'published last 30 days'],[thisYear,'in '+y],[all.length,'archived in total']]
+    .map(([v,l])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+  $('#c-new').textContent=n;$('#c-all').textContent=all.length;
+  const s=state||{};
+  $('#scan').innerHTML=s.last_run?`Last scan <strong>${esc(fmtD(s.last_run.slice(0,10)))}</strong>${s.last_found!=null?`, ${esc(s.last_found)} new`:''}. Next scan tomorrow morning.`:'Waiting for the first scheduled scan.';
+}
+
+function renderRadar(){
+  const s=$('#radar'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const R=Math.min(W,H)/2-8,cx=W/2,cy=H/2,keys=Object.keys(CH),now=Date.now(),r0=R*.14;
+  const rad=age=>r0+(R-14-r0)*Math.sqrt(Math.min(age,90)/90);
+  const pts=[];
+  all.forEach(m=>{if(m.outdated)return;const d=m.published||m.found;if(!d)return;const age=(now-new Date((d.length===7?d+'-15':d)+'T12:00:00'))/864e5;if(age>90||age<0)return;
+    let h=0;for(const c of (m.url||''))h=(h*31+c.charCodeAt(0))>>>0;pts.push({m,k:Math.max(0,keys.indexOf(m.channel)),age,h,isNew:m.status==='new'})});
+  const cnt=keys.map((_,i)=>pts.filter(p=>p.k===i).length),wt=cnt.map(c=>1+c),tot=wt.reduce((a,b)=>a+b,0);
+  const sec=[];let a0=-Math.PI/2;wt.forEach(w=>{const span=2*Math.PI*w/tot;sec.push([a0,a0+span]);a0+=span});
+  pts.forEach(p=>{const[s0,s1]=sec[p.k];p.a=s0+(s1-s0)*(.12+.76*((p.h%1000)/1000));p.r=rad(p.age);p.sz=p.isNew?6:4.5});
+  const pad=3;
+  for(let it=0;it<250;it++){let moved=false;
+    for(let x=0;x<pts.length;x++)for(let y=x+1;y<pts.length;y++){const A=pts[x],B=pts[y];
+      const ax=A.r*Math.cos(A.a),ay=A.r*Math.sin(A.a),bx=B.r*Math.cos(B.a),by=B.r*Math.sin(B.a);
+      let dx=bx-ax,dy=by-ay,dd=Math.hypot(dx,dy);const min=A.sz+B.sz+pad;
+      if(dd<min){moved=true;if(dd<.01){dx=Math.cos(B.a+1);dy=Math.sin(B.a+1);dd=1}const push=(min-dd)/2,ux=dx/dd,uy=dy/dd;
+        const nA=[ax-ux*push,ay-uy*push],nB=[bx+ux*push,by+uy*push];
+        A.r=Math.hypot(...nA);A.a=Math.atan2(nA[1],nA[0]);B.r=Math.hypot(...nB);B.a=Math.atan2(nB[1],nB[0]);}}
+    pts.forEach(p=>{const[s0,s1]=sec[p.k],m=Math.min(.08,(s1-s0)/4);let a=p.a;while(a<s0-Math.PI)a+=2*Math.PI;while(a>s0+Math.PI)a-=2*Math.PI;
+      p.a=Math.min(s1-m,Math.max(s0+m,a));const want=rad(p.age);p.r=Math.min(R-10,Math.max(r0*.6,p.r*.97+want*.03))});
+    if(!moved)break}
+  let g=`<defs><radialGradient id="rg"><stop offset="0" stop-color="var(--yel)" stop-opacity=".22"/><stop offset="1" stop-color="var(--yel)" stop-opacity="0"/></radialGradient>
+  <linearGradient id="sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--yel)" stop-opacity="0"/><stop offset="1" stop-color="var(--yel)" stop-opacity=".35"/></linearGradient></defs>
+  <circle cx="${cx}" cy="${cy}" r="${R}" fill="var(--rbg)" stroke="var(--rline)"/>`;
+  [7,30,90].forEach((d,i)=>{const r=rad(d);g+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--rline)" stroke-dasharray="${i<2?'3 4':''}"/>`;
+    if(W>260)g+=`<text x="${cx+4}" y="${cy-r+13}" font-size="11" fill="var(--rtext)">${d}d</text>`});
+  sec.forEach(([s0,s1],i)=>{g+=`<line x1="${cx}" y1="${cy}" x2="${cx+R*Math.cos(s0)}" y2="${cy+R*Math.sin(s0)}" stroke="var(--rline)"/>`;
+    if(W>300&&(s1-s0)>.35){const ta=(s0+s1)/2,tx=cx+(R+0)*.97*Math.cos(ta),ty=cy+(R)*.97*Math.sin(ta);
+      g+=`<text x="${tx}" y="${ty}" font-size="11" text-anchor="middle" dominant-baseline="middle" fill="var(--rtext)" paint-order="stroke" stroke="var(--rbg)" stroke-width="3">${esc(CH[keys[i]].n.split(' ')[0])} ${cnt[i]}</text>`}});
+  g+=`<g class="sweep"><path d="M${cx},${cy} L${cx+R},${cy} A${R},${R} 0 0,0 ${cx+R*Math.cos(-0.6)},${cy+R*Math.sin(-0.6)} Z" fill="url(#sw)"><animateTransform attributeName="transform" type="rotate" from="0 ${cx} ${cy}" to="360 ${cx} ${cy}" dur="6s" repeatCount="indefinite"/></path></g>`;
+  pts.sort((a,b)=>a.isNew-b.isNew).forEach(p=>{const x=cx+p.r*Math.cos(p.a),y=cy+p.r*Math.sin(p.a);
+    g+=`<g class="blip" data-blip="${esc(p.m._id)}"><title>${esc(p.m.outlet)}: ${esc(p.m.title)}</title>${p.isNew?`<circle cx="${x}" cy="${y}" r="12" fill="url(#rg)"/>`:''}<circle cx="${x}" cy="${y}" r="${p.sz}" fill="${CH[keys[p.k]].c}" stroke="var(--rbg)" stroke-width="1.5"/></g>`});
+  g+=`<circle cx="${cx}" cy="${cy}" r="4" fill="#ffffff"/>`;
+  s.innerHTML=g;
+}
+
+function star(m,sm){const on=!!m.bookmarked;return `<button class="star${sm?' sm':''}" data-star="${esc(m._id)}" aria-pressed="${on}" title="${on?'Remove bookmark':'Bookmark'}" aria-label="${on?'Remove bookmark':'Bookmark'}" ${db?'':'disabled'}>${on?'★':'☆'}</button>`}
+function odb(m){const on=!!m.outdated;return `<button class="btn odb" data-old="${esc(m._id)}" aria-pressed="${on}" ${db?'':'disabled'}>${on?'Not outdated':'Outdated'}</button>`}
+const flag=m=>m.outdated?'<span class="flag">Outdated</span>':'';
+function card(m,withAck){return `<article class="item${m.bookmarked?' saved':''}${m.outdated?' old':''}">
+    <div class="meta">${chip(m)}<span>${esc(m.outlet)}</span><span>${esc(pd(m))}</span><span>${esc(KIND[m.kind]||m.kind||'')}</span><span>${esc(LANG[m.lang]||m.lang||'')}</span><span class="sent-${esc(m.sentiment)}">${esc(m.sentiment||'')}</span></div>
+    <h3>${safe(m.url)?`<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.title)}</a>`:esc(m.title)}${flag(m)}</h3>${body(m)}
+    <div class="acts">${star(m)}${links(m)}${odb(m)}${withAck?`<button class="btn" data-ack="${esc(m._id)}" ${db?'':'disabled'}>Mark reviewed</button>`:''}</div></article>`}
+function renderSaved(){
+  const l=all.filter(m=>m.bookmarked).sort((a,b)=>(b.bookmarked_at||'').localeCompare(a.bookmarked_at||'')||sortKey(b).localeCompare(sortKey(a)));
+  $('#c-saved').textContent=l.length;
+  $('#saved-list').innerHTML=l.length?l.map(m=>card(m,m.status==='new')).join(''):`<div class="empty">No bookmarks yet. Tap ☆ on any mention to keep it here.</div>`;
+}
+function renderNew(){
+  const l=all.filter(m=>m.status==='new'&&!m.outdated).sort((a,b)=>sortKey(b).localeCompare(sortKey(a)));
+  $('#ack-all').disabled=!l.length||!db;
+  $('#new-list').innerHTML=l.length?l.map(m=>card(m,true)).join('')
+    :`<div class="empty">No unreviewed mentions. The next scan runs tomorrow morning.</div>`;
+}
+
+function filtered(){
+  const ho=$('#f-old').checked,sv=$('#f-saved').checked,q=$('#q').value.trim().toLowerCase(),ch=$('#f-ch').value,k=$('#f-kind').value,lg=$('#f-lang').value;
+  return all.filter(m=>(!ho||!m.outdated)&&(!sv||m.bookmarked)&&(!ch||m.channel===ch)&&(!k||m.kind===k)&&(!lg||m.lang===lg)&&
+    (!q||[m.title,m.outlet,m.summary,m.excerpt,m.author,(m.tags||[]).join(' ')].join(' ').toLowerCase().includes(q)))
+    .sort((a,b)=>sortKey(b).localeCompare(sortKey(a)));
+}
+function renderArchive(){
+  const l=filtered();
+  if(mode==='text'){$('#txt').textContent=toText(l)||'No records match.';return}
+  $('#rows').innerHTML=l.length?l.map(m=>{const o=open.has(m._id);return `<tr class="row${m.outdated?' old':''}" data-id="${esc(m._id)}" aria-expanded="${o}" tabindex="0">
+    <td class="s">${star(m,true)}</td><td class="d">${m.published?esc((m.date_approx?'≈ ':'')+m.published):'—'}</td><td>${chip(m)}</td><td>${esc(m.outlet)}</td><td><b>${esc(m.title)}</b>${flag(m)}</td>
+    <td>${esc(KIND[m.kind]||m.kind)}</td><td>${esc(LANG[m.lang]||m.lang)}</td><td class="sent-${esc(m.sentiment)}">${esc(m.sentiment)}</td></tr>
+    ${o?`<tr class="det"><td colspan="8">${body(m)}<p class="small">${m.date_approx?"Publish date estimated from search index. ":""}Found ${esc(fmtD(m.found))} via ${esc(m.via||'scan')}. Source: ${esc(m.url)}</p><div class="acts">${links(m)}${odb(m)}</div></td></tr>`:''}`}).join('')
+    :`<tr><td colspan="8"><div class="empty">No records match these filters.</div></td></tr>`;
+  $('#a-count').textContent=`${l.length} of ${all.length} mentions (${all.filter(m=>m.outdated).length} outdated). Click a row for the summary, quote and archive links.`;
+}
+
+function toText(l){return l.map((m,i)=>[
+  `#${i+1}  ${m.title}`,`Outlet: ${m.outlet}${m.author?' | Author: '+m.author:''}`,
+  `Published: ${m.published?(m.date_approx?'approx. ':'')+m.published:'unknown'} | Found: ${m.found} | Channel: ${(CH[m.channel]||{}).n||m.channel} | Type: ${KIND[m.kind]||m.kind} | Lang: ${m.lang} | Tone: ${m.sentiment}`,
+  `Source: ${m.url}`,`Archive: ${m.wayback||wb(m.url)}`,`Summary: ${m.summary||''}`,m.excerpt?`Key quote: "${m.excerpt}"`:'',
+  (m.tags||[]).length?`Tags: ${m.tags.join(', ')}`:'',m.bookmarked?'Bookmarked: yes':'',m.outdated?'Outdated: yes':''].filter(Boolean).join('\n')).join('\n\n----\n\n')}
+function toCSV(l){const f=['bookmarked','outdated','published','found','channel','kind','lang','sentiment','outlet','author','title','url','wayback','summary','excerpt','tags','status'];
+  const c=v=>'"'+String(Array.isArray(v)?v.join('; '):v??'').replace(/"/g,'""')+'"';
+  return [f.join(','),...l.map(m=>f.map(k=>c(m[k])).join(','))].join('\n')}
+
+function fillFilters(){
+  const opts=(sel,vals,lab)=>{const cur=sel.value;sel.innerHTML=sel.options[0].outerHTML+[...new Set(vals)].filter(Boolean).sort().map(v=>`<option value="${esc(v)}">${esc(lab(v))}</option>`).join('');sel.value=cur};
+  opts($('#f-ch'),all.map(m=>m.channel),v=>(CH[v]||{}).n||v);opts($('#f-kind'),all.map(m=>m.kind),v=>KIND[v]||v);opts($('#f-lang'),all.map(m=>m.lang),v=>LANG[v]||v);
+}
+function renderAll(){renderStats();renderRadar();renderNew();renderSaved();fillFilters();renderArchive()}
+$('#legend').innerHTML=Object.values(CH).map(c=>`<span><i style="background:${c.c}"></i>${esc(c.n)}</span>`).join('')+'<span>Centre = today, edge = 90 days. Click a dot to open it.</span>';
+
+function show(v){v=['archive','saved'].includes(v)?v:'new';
+  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.v===v));
+  $('#v-new').hidden=v!=='new';$('#v-saved').hidden=v!=='saved';$('#v-archive').hidden=v!=='archive'}
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{location.hash=t.dataset.v;show(t.dataset.v)}));
+addEventListener('hashchange',()=>show(location.hash.slice(1)));show(location.hash.slice(1));
+
+['#q','#f-ch','#f-kind','#f-lang','#f-saved','#f-old'].forEach(s=>$(s).addEventListener('input',renderArchive));
+function setMode(m){mode=m;$('#m-table').setAttribute('aria-pressed',m==='table');$('#m-text').setAttribute('aria-pressed',m==='text');
+  $('#a-table').hidden=m!=='table';$('#a-text').hidden=m!=='text';renderArchive()}
+$('#m-table').onclick=()=>setMode('table');$('#m-text').onclick=()=>setMode('text');
+$('#rows').addEventListener('click',e=>{const r=e.target.closest('tr.row');if(!r||e.target.closest('a,button'))return;const id=r.dataset.id;open.has(id)?open.delete(id):open.add(id);renderArchive()});
+$('#rows').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('tr.row'))e.target.click()});
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText($('#txt').textContent);toast('Copied')}catch{toast('Copy was blocked: select the text instead')}};
+document.querySelectorAll('[data-dl]').forEach(b=>b.addEventListener('click',async()=>{
+  const t=b.dataset.dl,l=filtered(),d=new Date().toISOString().slice(0,10);
+  const data=t==='txt'?toText(l):t==='csv'?toCSV(l):JSON.stringify(l.map(({_id,_v,...m})=>({id:_id,...m})),null,2);
+  try{const dl=await claude.use('downloads');if(!dl)throw 0;await dl.save({filename:`ahooga-mentions-${d}.${t}`,data});}
+  catch{toast('Download unavailable here: use Copy text')}}));
+
+async function ack(ids){
+  if(!db)return;
+  for(const id of ids){try{await db.doc('mentions/'+id).update({status:'archived',reviewed:new Date().toISOString().slice(0,10)})}catch(e){toast('Could not update: '+(e&&e.code||'error'));return}}
+  toast(ids.length>1?`${ids.length} mentions moved to archive`:'Moved to archive');
+}
+$('#new-list').addEventListener('click',e=>{const b=e.target.closest('[data-ack]');if(b){b.disabled=true;ack([b.dataset.ack])}});
+$('#ack-all').onclick=()=>{const ids=all.filter(m=>m.status==='new'&&!m.outdated).map(m=>m._id);if(ids.length)ack(ids)};
+
+const busy=new Set();
+$('#radar').addEventListener('click',e=>{const b=e.target.closest('[data-blip]');if(!b)return;const id=b.dataset.blip;
+  $('#q').value='';['#f-ch','#f-kind','#f-lang'].forEach(x=>$(x).value='');$('#f-saved').checked=false;$('#f-old').checked=false;
+  open.add(id);location.hash='archive';show('archive');setMode('table');
+  requestAnimationFrame(()=>document.querySelector(`tr.row[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({block:'center'}))});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-old]');if(!b||!db)return;e.stopPropagation();
+  const id=b.dataset.old;if(busy.has(id))return;const m=all.find(x=>x._id===id);if(!m)return;
+  const on=!m.outdated;busy.add(id);b.disabled=true;
+  try{await db.doc('mentions/'+id).update(on?{outdated:true,outdated_at:new Date().toISOString()}:{outdated:false,outdated_at:''});toast(on?'Marked outdated':'No longer outdated')}
+  catch(err){toast('Could not save: '+(err&&err.code||'error'));b.disabled=false}
+  finally{busy.delete(id)}});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-star]');if(!b||!db)return;e.stopPropagation();
+  const id=b.dataset.star;if(busy.has(id))return;const m=all.find(x=>x._id===id);if(!m)return;
+  const on=!m.bookmarked;busy.add(id);b.disabled=true;
+  try{await db.doc('mentions/'+id).update(on?{bookmarked:true,bookmarked_at:new Date().toISOString()}:{bookmarked:false,bookmarked_at:''});toast(on?'Bookmarked':'Bookmark removed')}
+  catch(err){toast('Could not save: '+(err&&err.code||'error'));b.disabled=false}
+  finally{busy.delete(id)}});
+const ro=new ResizeObserver(renderRadar);ro.observe($('#fig'));
+renderAll();
+
+(async()=>{
+  const timer=setTimeout(()=>{$('#scan').textContent='The archive cannot be reached yet. It will appear when the connection returns.'},10000);
+  try{db=await claude.use('db')}catch{db=null}
+  if(!db){clearTimeout(timer);$('#scan').textContent='The archive could not be reached. Reload the page.';return}
+  db.collection('mentions').onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(timer);
+    all=s.docs.map(d=>({_id:d.id,...d.data()}));renderAll()},
+    e=>{clearTimeout(timer);$('#scan').textContent='Archive unavailable ('+(e&&e.code||'error')+').'});
+  db.doc('radar/state').onSnapshot(s=>{state=s.exists?s.data():null;renderStats()},()=>{});
+})();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "modules": [
+    {
+      "id": "site-fixer",
+      "title": "Site Fixer",
+      "description": "Issues the scanner found on be.ahooga.bike: review, correct and approve fixes.",
+      "icon": "wrench"
+    },
+    {
+      "id": "mention-radar",
+      "title": "Mention radar",
+      "description": "Daily sweep of web, Reddit, LinkedIn and Meta for mentions of Ahooga, with an archive.",
+      "icon": "radar"
+    },
+    {
+      "id": "journey-tracker",
+      "title": "Journey News Tracker",
+      "description": "Status, review and notes for each Customer Journey News item, with how-tos.",
+      "icon": "route"
+    }
+  ]
+}

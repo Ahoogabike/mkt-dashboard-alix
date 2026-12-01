@@ -1,0 +1,38 @@
+name = "ahooga-dashboard"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+# The workers.dev URL stays on, but every request is checked by the Worker itself
+# (Cloudflare Access JWT), so it is never open to the public.
+workers_dev = true
+
+[observability]
+enabled = true
+
+# The Worker runs first for every request, so the static pages are protected too.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ahooga-dashboard"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"   # wrangler d1 create ahooga-dashboard
+migrations_dir = "migrations"
+
+[vars]
+# Cloudflare Access (Zero Trust): your team domain and the application's AUD tag.
+# Example: ACCESS_TEAM_DOMAIN = "ahooga.cloudflareaccess.com"
+ACCESS_TEAM_DOMAIN = ""
+ACCESS_AUD = ""
+# Who can change data. Comma-separated emails, or "*@ahooga.bike", or "*" for everyone signed in.
+EDITOR_EMAILS = "*@ahooga.bike"
+# Model for "Revise fix with Claude" and any module that asks Claude.
+ANTHROPIC_MODEL = "claude-sonnet-5-5"
+# Local development only: signs you in as this email when ACCESS_TEAM_DOMAIN is empty
+# and the request comes from localhost. Ignored on the deployed Worker.
+DEV_USER_EMAIL = "alix@ahooga.bike"
+
+# Secrets (set with `npx wrangler secret put NAME`, never in this file):
+#   ANTHROPIC_API_KEY   Anthropic API key, used by POST /api/sample
+#   MCP_TOKEN           long random string; the connector URL is https://<host>/mcp/<MCP_TOKEN>

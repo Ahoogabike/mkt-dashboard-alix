@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Journey News Tracker</title>
+<script src="/shared/claude-shim.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:light;box-sizing:border-box}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
+/* Layout: one working column. Summary strip on top, filter row, then items grouped by verdict, each card with its own controls. */
+:root {
+  --bg: #f4f6f7; --surface: #ffffff; --surface-2: #eef1f3; --line: #d9dee2;
+  --fg: #17202a; --muted: #5b6772; --accent: #e85d1c; --accent-ink: #ffffff;
+  --adopt: #0f7a3d; --adopt-bg: #e3f4ea; --pilot: #9a5b00; --pilot-bg: #fbefd9;
+  --watch: #4a5763; --watch-bg: #e7ebee; --peer: #3c4fa8; --peer-bg: #e6e9f8;
+  --done: #0f7a3d; --doing: #b86a00; --skip: #7b8590; --link: #1f5fbf;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11161b; --surface: #192027; --surface-2: #212a33; --line: #2e3944;
+  --fg: #e7ecf0; --muted: #9aa6b1; --accent: #ff7a3d; --accent-ink: #11161b;
+  --adopt: #5fd38f; --adopt-bg: #183626; --pilot: #f2b155; --pilot-bg: #3a2c14;
+  --watch: #b3bec8; --watch-bg: #26313b; --peer: #9eaeff; --peer-bg: #232a4a;
+  --done: #5fd38f; --doing: #f2b155; --skip: #8a95a0; --link: #8ab6ff; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #11161b; --surface: #192027; --surface-2: #212a33; --line: #2e3944;
+  --fg: #e7ecf0; --muted: #9aa6b1; --accent: #ff7a3d; --accent-ink: #11161b;
+  --adopt: #5fd38f; --adopt-bg: #183626; --pilot: #f2b155; --pilot-bg: #3a2c14;
+  --watch: #b3bec8; --watch-bg: #26313b; --peer: #9eaeff; --peer-bg: #232a4a;
+  --done: #5fd38f; --doing: #f2b155; --skip: #8a95a0; --link: #8ab6ff; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.5; }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 24px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 20px; }
+a { color: var(--link); }
+h1 { font-family: var(--font-display); font-size: 26px; line-height: 1.15; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--font-display); font-size: 17px; margin: 0; display: flex; align-items: center; gap: 10px; }
+.head { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; justify-content: space-between; }
+.sub { color: var(--muted); margin-top: 4px; }
+select, textarea, button { font: inherit; color: var(--fg); }
+select { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 6px; }
+.stat .k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.stat .v { font-family: var(--font-display); font-size: 22px; font-variant-numeric: tabular-nums; }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; display: flex; }
+.bar i { display: block; height: 100%; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.chip:focus-visible, button:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.spacer { flex: 1; }
+.group { display: grid; gap: 10px; }
+.count { font-family: var(--font-body); font-size: 12px; color: var(--muted); font-weight: 500; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 10px; min-width: 0; }
+.card.is-done { opacity: .78; }
+.card.is-done .title { text-decoration: line-through; text-decoration-color: var(--muted); }
+.top { display: flex; gap: 10px; align-items: start; flex-wrap: wrap; }
+.title { font-weight: 600; font-size: 15px; flex: 1 1 260px; min-width: 0; }
+.pill { font-size: 11px; font-weight: 600; letter-spacing: .03em; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.p-adopt { color: var(--adopt); background: var(--adopt-bg); }
+.p-pilot { color: var(--pilot); background: var(--pilot-bg); }
+.p-watch { color: var(--watch); background: var(--watch-bg); }
+.p-peer { color: var(--peer); background: var(--peer-bg); }
+.p-exp { color: var(--accent-ink); background: var(--accent); }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 12.5px; }
+.meta b { color: var(--fg); font-weight: 500; }
+.text { margin: 0; max-width: 72ch; }
+.today { margin: 0; font-size: 13px; color: var(--muted); max-width: 72ch; }
+.today b { color: var(--fg); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; border-top: 1px solid var(--line); padding-top: 10px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); padding: 5px 10px; cursor: pointer; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"][data-s="todo"] { background: var(--surface-2); font-weight: 600; }
+.seg button[aria-pressed="true"][data-s="doing"] { background: var(--doing); color: var(--bg); font-weight: 600; }
+.seg button[aria-pressed="true"][data-s="done"] { background: var(--done); color: var(--bg); font-weight: 600; }
+.seg button[aria-pressed="true"][data-s="skipped"] { background: var(--skip); color: var(--bg); font-weight: 600; }
+.seg button:disabled, input:disabled { cursor: not-allowed; }
+label.rev { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+label.rev input { width: 16px; height: 16px; accent-color: var(--done); }
+.who { font-size: 12px; color: var(--muted); }
+textarea { width: 100%; min-height: 38px; resize: vertical; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; }
+details.howto { border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+details.howto summary { cursor: pointer; padding: 8px 12px; font-weight: 600; list-style-position: inside; }
+.howto-body { padding: 0 14px 12px; display: grid; gap: 10px; }
+.howto-body ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.howto-body h4 { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.copy { background: var(--surface); border: 1px dashed var(--line); border-radius: 6px; padding: 8px 10px; white-space: pre-wrap; font-size: 13px; position: relative; }
+.copybtn { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 3px 9px; cursor: pointer; font-size: 12px; justify-self: start; }
+.empty { background: var(--surface); border: 1px dashed var(--line); border-radius: 10px; padding: 28px 20px; text-align: center; color: var(--muted); }
+.banner { background: var(--pilot-bg); color: var(--pilot); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+@media (prefers-reduced-motion: no-preference) { .bar i { transition: width .3s ease; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <div>
+      <h1>Customer Journey News: action tracker</h1>
+      <div class="sub" id="sub">Ahooga · items from the biweekly journey scan</div>
+    </div>
+    <label>Run <select id="run" aria-label="Choose run"></select></label>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <section class="summary" id="summary" aria-label="Progress summary"></section>
+
+  <div class="filters" role="group" aria-label="Filter items">
+    <button class="chip" data-f="all" aria-pressed="true">All</button>
+    <button class="chip" data-f="Adopt now" aria-pressed="false">Adopt now</button>
+    <button class="chip" data-f="Pilot" aria-pressed="false">Pilot</button>
+    <button class="chip" data-f="Watch" aria-pressed="false">Watch</button>
+    <button class="chip" data-f="Peer" aria-pressed="false">Peer watch</button>
+    <span class="spacer"></span>
+    <label>Show <select id="sfilter" aria-label="Filter by status">
+      <option value="all">every status</option>
+      <option value="open">open only</option>
+      <option value="unreviewed">not reviewed</option>
+      <option value="done">done</option>
+    </select></label>
+  </div>
+
+  <main id="list">
+    <div class="empty" id="loading">Loading tracker items. Each scan run adds its items here with a status, a reviewed tick and notes.</div>
+  </main>
+</div>
+
+<script>
+(function(){
+  const ORDER = ["Adopt now","Pilot","Watch","Peer"];
+  const PILL = {"Adopt now":"p-adopt","Pilot":"p-pilot","Watch":"p-watch","Peer":"p-peer"};
+  const STATUSES = [["todo","To do"],["doing","In progress"],["done","Done"],["skipped","Skipped"]];
+  let items = [], db = null, user = null, uid = null, canWrite = true, names = {};
+  let run = null, vfilter = "all", sfilter = "all";
+  const $ = s => document.querySelector(s);
+
+  function el(tag, attrs, ...kids){
+    const n = document.createElement(tag);
+    if (attrs) for (const [k,v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k === "class") n.className = v; else if (k === "text") n.textContent = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of kids.flat()) if (c != null && c !== false) n.append(c.nodeType ? c : document.createTextNode(String(c)));
+    return n;
+  }
+  const safeUrl = u => (typeof u === "string" && u.startsWith("https://")) ? u : null;
+  const fmtDate = iso => { try { return new Date(iso).toLocaleDateString(undefined,{day:"numeric",month:"short"}); } catch(e){ return ""; } };
+
+  function banner(msg){ const b=$("#banner"); b.textContent = msg || ""; b.hidden = !msg; }
+
+  function runs(){ return [...new Set(items.map(i=>i.run).filter(Boolean))].sort().reverse(); }
+
+  function renderRunSelect(){
+    const rs = runs(), sel = $("#run");
+    if (!run || !rs.includes(run)) run = rs[0] || null;
+    sel.replaceChildren(...rs.map(r => el("option",{value:r, selected: r===run, text: "Run " + r})));
+  }
+
+  function inView(i){
+    if (i.run !== run) return false;
+    if (vfilter !== "all" && i.verdict !== vfilter) return false;
+    const st = i.status || "todo";
+    if (sfilter === "open" && (st === "done" || st === "skipped")) return false;
+    if (sfilter === "unreviewed" && i.reviewed) return false;
+    if (sfilter === "done" && st !== "done") return false;
+    return true;
+  }
+
+  function renderSummary(){
+    const r = items.filter(i => i.run === run);
+    const acts = r.filter(i => i.verdict === "Adopt now" || i.verdict === "Pilot");
+    const c = s => acts.filter(i => (i.status||"todo") === s).length;
+    const done = c("done"), doing = c("doing"), skipped = c("skipped");
+    const rev = r.filter(i => i.reviewed).length;
+    const pct = (n,d) => d ? (100*n/d).toFixed(1) + "%" : "0%";
+    const stat = (k, v, bar) => el("div",{class:"stat"}, el("div",{class:"k",text:k}), el("div",{class:"v",text:v}), bar||null);
+    const actBar = el("div",{class:"bar","aria-hidden":"true"},
+      el("i",{style:`width:${pct(done,acts.length)};background:var(--done)`}),
+      el("i",{style:`width:${pct(doing,acts.length)};background:var(--doing)`}),
+      el("i",{style:`width:${pct(skipped,acts.length)};background:var(--skip)`}));
+    const revBar = el("div",{class:"bar","aria-hidden":"true"}, el("i",{style:`width:${pct(rev,r.length)};background:var(--peer)`}));
+    const adopt = r.filter(i=>i.verdict==="Adopt now");
+    $("#summary").replaceChildren(
+      stat("Actions done", `${done} / ${acts.length}`, actBar),
+      stat("In progress", String(doing)),
+      stat("Adopt now open", String(adopt.filter(i=>!["done","skipped"].includes(i.status||"todo")).length)),
+      stat("Reviewed", `${rev} / ${r.length}`, revBar)
+    );
+  }
+
+  async function write(i, patch){
+    if (!db) return;
+    try { await db.doc("items/" + i.id).update(Object.assign(patch, {updatedBy: uid || null, updatedAt: new Date().toISOString()})); banner(""); }
+    catch(e){
+      if (e && e.code === "permission_denied") { canWrite = false; banner("You can view this tracker but not change it. Ask Alix for editor access."); render(); }
+      else banner("That change was not saved. Check your connection and try again.");
+    }
+  }
+
+  function howtoBlock(h, open){
+    if (!h) return null;
+    const body = el("div",{class:"howto-body"});
+    if (h.steps && h.steps.length) body.append(el("ol",null, h.steps.map(s => el("li",{text:s}))));
+    if (h.doneWhen) body.append(el("div",null, el("h4",{text:"Done when"}), el("p",{class:"text",text:h.doneWhen})));
+    if (h.kpi) body.append(el("div",null, el("h4",{text:"KPI"}), el("p",{class:"text",text:h.kpi})));
+    if (h.copy) {
+      const block = el("div",{class:"copy",text:h.copy});
+      const btn = el("button",{class:"copybtn",type:"button",text:"Copy text"});
+      btn.addEventListener("click", () => {
+        const done = () => { btn.textContent = "Copied"; setTimeout(()=>btn.textContent="Copy text",1500); };
+        try { navigator.clipboard.writeText(h.copy).then(done, () => selectText(block)); } catch(e){ selectText(block); }
+      });
+      body.append(el("div",{style:"display:grid;gap:6px"}, el("h4",{text:"Ready-to-use copy"}), block, btn));
+    }
+    return el("details",{class:"howto", open: open || null}, el("summary",{text: h.label || "How to do it"}), body);
+  }
+  function selectText(n){ const r=document.createRange(); r.selectNodeContents(n); const s=getSelection(); s.removeAllRanges(); s.addRange(r); }
+
+  function card(i){
+    const st = i.status || "todo";
+    const src = safeUrl(i.sourceUrl);
+    const top = el("div",{class:"top"},
+      el("span",{class:"pill " + (PILL[i.verdict]||"p-watch"), text: i.verdict}),
+      i.experiment ? el("span",{class:"pill p-exp", text: "Experiment " + i.experiment}) : null,
+      el("div",{class:"title", text: i.title}));
+    const meta = el("div",{class:"meta"},
+      i.stage ? el("span",null,"Stage ", el("b",{text:i.stage})) : null,
+      i.dealerFit ? el("span",null,"Dealer fit ", el("b",{text:i.dealerFit})) : null,
+      i.effort ? el("span",null,"Effort ", el("b",{text:i.effort})) : null,
+      i.where ? el("span",null,"Where ", el("b",{text:i.where})) : null,
+      i.sourceLabel ? el("span",null, src ? el("a",{href:src,target:"_blank",rel:"noopener",text:i.sourceLabel}) : i.sourceLabel, i.sourceDate ? ", " + i.sourceDate : "") : null);
+    const seg = el("div",{class:"seg",role:"group","aria-label":"Status"},
+      STATUSES.map(([k,lab]) => el("button",{type:"button","data-s":k,"aria-pressed": String(st===k), disabled: !canWrite || null, text: lab,
+        onclick: () => { if (st !== k) write(i,{status:k}); }})));
+    const revId = "rev-" + i.id;
+    const rev = el("label",{class:"rev",for:revId},
+      el("input",{type:"checkbox",id:revId, checked: !!i.reviewed || null, disabled: !canWrite || null,
+        onchange: e => write(i,{reviewed: e.target.checked, reviewedBy: e.target.checked ? uid : null, reviewedAt: e.target.checked ? new Date().toISOString() : null})}),
+      "Reviewed");
+    const whoParts = [];
+    if (i.updatedAt) whoParts.push("Last change " + fmtDate(i.updatedAt) + (i.updatedBy && names[i.updatedBy] ? " by " + names[i.updatedBy] : ""));
+    if (i.reviewed && i.reviewedBy && names[i.reviewedBy]) whoParts.push("reviewed by " + names[i.reviewedBy]);
+    const noteId = "note-" + i.id;
+    const note = el("textarea",{id:noteId, placeholder: canWrite ? "Notes: decision, owner, link to the change" : "No notes yet", "aria-label":"Notes for " + i.title, disabled: !canWrite || null});
+    note.value = i.note || "";
+    note.addEventListener("blur", () => { if (note.value !== (i.note||"")) write(i,{note: note.value}); });
+
+    return el("article",{class:"card" + (st==="done" ? " is-done" : ""), id:"item-" + i.id},
+      top, meta,
+      i.summary ? el("p",{class:"text",text:i.summary}) : null,
+      i.why ? el("p",{class:"text"}, el("b",{text:"Why: "}), i.why) : null,
+      i.today ? el("p",{class:"today"}, el("b",{text:"What we have today: "}), i.today) : null,
+      howtoBlock(i.howto, false),
+      howtoBlock(i.spec, false),
+      el("div",{class:"controls"}, seg, rev, whoParts.length ? el("span",{class:"who",text:whoParts.join(", ")}) : null),
+      note);
+  }
+
+  function render(){
+    renderRunSelect(); renderSummary();
+    const list = $("#list");
+    if (!items.length) { list.replaceChildren(el("div",{class:"empty",text:"No items yet. Each Customer Journey News run adds its items here."})); return; }
+    const vis = items.filter(inView).sort((a,b)=>(a.order||0)-(b.order||0));
+    if (!vis.length) { list.replaceChildren(el("div",{class:"empty",text:"Nothing matches these filters."})); return; }
+    const groups = ORDER.map(v => [v, vis.filter(i=>i.verdict===v)]).filter(([,a])=>a.length);
+    const activeEl = document.activeElement;
+    const active = activeEl && activeEl.id;
+    const draft = activeEl && activeEl.tagName === "TEXTAREA" ? activeEl.value : null;
+    list.replaceChildren(...groups.map(([v,a]) => el("section",{class:"group"},
+      el("h2",null, v === "Peer" ? "Peer watch" : v, el("span",{class:"count",text: a.length + (a.length===1?" item":" items")})),
+      a.map(card))));
+    if (active) { const n = document.getElementById(active); if (n && n.tagName === "TEXTAREA") { if (draft != null) n.value = draft; n.focus(); } }
+  }
+
+  async function resolveNames(){
+    if (!user) return;
+    const ids = [...new Set(items.flatMap(i => [i.updatedBy, i.reviewedBy]).filter(Boolean))];
+    if (!ids.length) return;
+    try { const ps = await user.profiles(ids); for (const id of ids) names[id] = (ps[id] && ps[id].name) || "someone"; } catch(e){}
+  }
+
+  document.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => {
+    vfilter = b.dataset.f; document.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", String(c===b))); render();
+  }));
+  $("#sfilter").addEventListener("change", e => { sfilter = e.target.value; render(); });
+  $("#run").addEventListener("change", e => { run = e.target.value; render(); });
+
+  (async function start(){
+    if (!window.claude || !window.claude.use) { $("#loading").textContent = "The tracker could not start. Reload the page."; return; }
+    [db, user] = await Promise.all([claude.use("db"), claude.use("user")]);
+    if (!db) { $("#loading").textContent = "The tracker data could not be reached. Reload the page."; return; }
+    if (user) {
+      try { uid = await user.id(); } catch(e){}
+      try { const c = await user.can("data.write"); if (c === false) canWrite = false; } catch(e){}
+    }
+    if (!canWrite) banner("You can view this tracker but not change it. Ask Alix for editor access.");
+    const timer = setTimeout(() => { if (!items.length) $("#loading").textContent = "The tracker data can't be reached yet. It will appear here once the connection returns."; }, 10000);
+    db.collection("items").onSnapshot(async snap => {
+      if (!snap.metadata.fromCache) clearTimeout(timer);
+      items = snap.docs.map(d => Object.assign({id: d.id}, d.data()));
+      await resolveNames();
+      render();
+    }, err => { clearTimeout(timer); $("#list").replaceChildren(el("div",{class:"empty",text:"The tracker could not load (" + (err && err.code || "error") + "). Reload the page to try again."})); });
+  })();
+})();
+</script>
+</body>
+</html>

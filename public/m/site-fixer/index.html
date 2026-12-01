@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ahooga Site Fixer</title>
+<script src="/shared/claude-shim.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light;box-sizing:border-box}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
+/* Layout: workshop service board. Run bar on top, issue queue left, work order right; stacks on phones. */
+:root {
+  --bg: #f3f5f7;
+  --panel: #ffffff;
+  --sunk: #e9edf1;
+  --line: #d5dbe2;
+  --fg: #16202b;
+  --muted: #5b6876;
+  --accent: #0b5fd8;
+  --accent-ink: #ffffff;
+  --accent-soft: #e3edfc;
+  --crit: #c9332b;
+  --crit-soft: #fbe7e5;
+  --warn: #b26b00;
+  --warn-soft: #fdf1dc;
+  --ok: #1d7a46;
+  --ok-soft: #e2f3e9;
+  --low: #6c7a89;
+  --violet: #6b46c1;
+  --violet-soft: #efe9fb;
+  --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --r: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f141a; --panel: #161d25; --sunk: #1d2631; --line: #2b3643; --fg: #e6ebf0; --muted: #94a2b1;
+    --accent: #5a9cff; --accent-ink: #08111d; --accent-soft: #15284a;
+    --crit: #ff7a70; --crit-soft: #3a1b1a; --warn: #f0b14a; --warn-soft: #36270f; --ok: #5ccf8d; --ok-soft: #12301f;
+    --low: #8b99a8; --violet: #b49cff; --violet-soft: #2a2145; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f141a; --panel: #161d25; --sunk: #1d2631; --line: #2b3643; --fg: #e6ebf0; --muted: #94a2b1;
+  --accent: #5a9cff; --accent-ink: #08111d; --accent-soft: #15284a;
+  --crit: #ff7a70; --crit-soft: #3a1b1a; --warn: #f0b14a; --warn-soft: #36270f; --ok: #5ccf8d; --ok-soft: #12301f;
+  --low: #8b99a8; --violet: #b49cff; --violet-soft: #2a2145; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 var(--body); }
+.wrap { max-width: 1320px; margin: 0 auto; padding-block: 16px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 14px; }
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h1 { font-size: 22px; font-weight: 800; }
+h2 { font-size: 17px; font-weight: 700; }
+h3 { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.mono { font-family: var(--mono); font-size: 12.5px; }
+.muted { color: var(--muted); }
+button, select, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border-radius: var(--r); border: 1px solid var(--line); background: var(--panel); padding: 7px 12px; font-weight: 500; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button.ok { background: var(--ok); color: var(--panel); border-color: var(--ok); }
+button.ghost { background: transparent; }
+button.danger { color: var(--crit); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+select, input[type=text], input[type=search], textarea { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 7px 9px; }
+textarea { width: 100%; resize: vertical; min-height: 70px; }
+label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 500; }
+label.field > * { color: var(--fg); font-weight: 400; font-size: 14px; }
+
+/* Header + run bar */
+.top { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; justify-content: space-between; }
+.brand { display: flex; flex-direction: column; gap: 2px; }
+.brand p { margin: 0; color: var(--muted); }
+.runbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.engine { font-size: 12.5px; color: var(--muted); max-width: 46ch; }
+.engine b { color: var(--fg); font-weight: 600; }
+
+.counts { display: flex; flex-wrap: wrap; gap: 8px; }
+.count { display: flex; align-items: baseline; gap: 8px; padding: 8px 12px; border-radius: var(--r); background: var(--panel); border: 1px solid var(--line); cursor: pointer; }
+.count[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.count .n { font-family: var(--display); font-weight: 800; font-size: 20px; font-variant-numeric: tabular-nums; }
+.count .l { font-size: 12.5px; color: var(--muted); }
+
+.notice { padding: 9px 12px; border-radius: var(--r); background: var(--warn-soft); color: var(--fg); border: 1px solid var(--warn); font-size: 13px; }
+.notice.info { background: var(--accent-soft); border-color: var(--accent); }
+
+/* Main split */
+.main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 14px; align-items: start; }
+@media (max-width: 900px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.queue, .order { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-bottom: 1px solid var(--line); }
+.filters input[type=search] { flex: 1 1 180px; min-width: 0; }
+.list { list-style: none; margin: 0; padding: 0; max-height: calc(100vh - 230px); min-height: 300px; overflow-y: auto; }
+@media (max-width: 900px) { .list { max-height: 55vh; } }
+.row { display: grid; grid-template-columns: 4px minmax(0, 1fr) auto; gap: 10px; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.row:hover { background: var(--sunk); }
+.row[aria-selected="true"] { background: var(--accent-soft); }
+.stripe { border-radius: 0 3px 3px 0; }
+.sev-high .stripe { background: var(--crit); }
+.sev-medium .stripe { background: var(--warn); }
+.sev-low .stripe { background: var(--low); }
+.row .t { font-weight: 500; overflow-wrap: anywhere; }
+.row .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; align-items: center; }
+.chip { font-size: 11.5px; padding: 1px 7px; border-radius: 999px; background: var(--sunk); color: var(--muted); white-space: nowrap; }
+.chip.loc { font-family: var(--mono); text-transform: uppercase; color: var(--fg); }
+.pill { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; align-self: start; }
+.st-open { background: var(--sunk); color: var(--fg); }
+.st-needs_instruction { background: var(--violet-soft); color: var(--violet); }
+.st-approved { background: var(--accent-soft); color: var(--accent); }
+.st-applying { background: var(--accent-soft); color: var(--accent); }
+.st-applied { background: var(--ok-soft); color: var(--ok); }
+.st-failed { background: var(--crit-soft); color: var(--crit); }
+.st-scanner_mistake { background: var(--sunk); color: var(--muted); text-decoration: line-through; }
+.st-wont_fix { background: var(--sunk); color: var(--muted); }
+.empty { padding: 28px 16px; color: var(--muted); text-align: center; }
+
+/* Work order */
+.order { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+.order-head { display: flex; flex-direction: column; gap: 6px; }
+.order-head .ids { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sec { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.evidence { background: var(--sunk); border-radius: var(--r); padding: 10px 12px; overflow-wrap: anywhere; }
+.evidence ul { margin: 6px 0 0; padding-left: 18px; }
+.evidence a { color: var(--accent); }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 560px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.approval { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--r); border: 1px dashed var(--accent); background: var(--accent-soft); }
+.approval.done { border-style: solid; }
+.mistake { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--r); background: var(--sunk); }
+.radios { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.radios label { display: flex; gap: 6px; align-items: center; }
+.suggest { border: 1px solid var(--violet); background: var(--violet-soft); border-radius: var(--r); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+.log li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; }
+.log time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 9px 14px; border-radius: var(--r); font-size: 13px; z-index: 20; max-width: calc(100% - 32px); }
+.runs { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+details.howto { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+details.howto summary { cursor: pointer; font-weight: 600; }
+details.howto ol { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>Ahooga Site Fixer</h1>
+      <p>Scan be.ahooga.bike, review what the scanner found, approve fixes.</p>
+    </div>
+    <div class="runbar">
+      <span class="engine" id="engineState">Connecting to the scan engine…</span>
+      <!-- A page outside Claude cannot start a Claude scheduled task, so the run buttons stay hidden here. -->
+      <button id="btnScan" disabled hidden>Scan now</button>
+      <button id="btnApply" class="primary" disabled hidden>Apply approved fixes</button>
+    </div>
+  </header>
+
+  <div id="banner" hidden></div>
+
+  <div class="counts" id="counts" role="group" aria-label="Filter by status"></div>
+
+  <div class="main">
+    <section class="queue" aria-label="Issues">
+      <div class="filters">
+        <input type="search" id="q" placeholder="Search issues, URLs, text" aria-label="Search issues">
+        <select id="fLoc" aria-label="Language">
+          <option value="">All languages</option>
+          <option value="nl">NL</option><option value="en">EN</option><option value="fr">FR</option><option value="de">DE</option><option value="all">Site-wide</option>
+        </select>
+        <select id="fCat" aria-label="Category">
+          <option value="">All categories</option>
+          <option value="translation">Translation</option>
+          <option value="link">Links and locale</option>
+          <option value="seo">SEO and markets</option>
+          <option value="product">Product pages</option>
+          <option value="content">Content hygiene</option>
+        </select>
+        <select id="fSev" aria-label="Severity">
+          <option value="">All severities</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option>
+        </select>
+      </div>
+      <ul class="list" id="list"><li class="empty">Loading issues…</li></ul>
+    </section>
+
+    <section class="order" id="order" aria-label="Work order">
+      <div class="empty">Select an issue to review it, correct the proposed fix, or approve it.</div>
+    </section>
+  </div>
+
+  <details class="howto">
+    <summary>How fixes get applied</summary>
+    <ol>
+      <li>The scan engine is a scheduled task on your computer. It crawls only pages and sections a customer can see, in Chrome, and writes issues here through the dashboard connector.</li>
+      <li>Nothing changes on the site until you approve a fix. Editing a fix after approval withdraws the approval.</li>
+      <li>Approved fixes are applied on the engine's next run (daily, or start it from Claude): translation fixes go through the Shopify connector, other fixes through Chrome in Shopify admin. Theme code changes are made on a copy of the theme for you to publish.</li>
+      <li>Marking a scanner mistake adds a rule, so later scans skip that finding (or every similar one).</li>
+    </ol>
+  </details>
+
+  <section aria-label="Recent runs" class="queue" style="padding:12px 14px">
+    <h3>Recent runs</h3>
+    <div class="runs" id="runs"><span class="muted">No runs recorded yet.</span></div>
+  </section>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+  const STATUS = [
+    ['open', 'To review'],
+    ['needs_instruction', 'Needs instruction'],
+    ['approved', 'Approved'],
+    ['applying', 'Applying'],
+    ['applied', 'Applied'],
+    ['failed', 'Failed'],
+    ['scanner_mistake', 'Scanner mistake'],
+    ['wont_fix', "Won't fix"],
+  ];
+  const STATUS_LABEL = Object.fromEntries(STATUS);
+  const METHODS = {
+    shopify_translation: 'Shopify translation (connector)',
+    shopify_admin: 'Shopify admin edit (Chrome)',
+    theme_code: 'Theme code (on a theme copy)',
+    manual: 'Manual, by a person',
+  };
+  const CAT_LABEL = { translation: 'Translation', link: 'Links and locale', seo: 'SEO and markets', product: 'Product page', content: 'Content hygiene' };
+  const SEV_RANK = { high: 0, medium: 1, low: 2 };
+  const ACTIVE = new Set(['open', 'needs_instruction', 'approved', 'applying', 'failed']);
+
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k === 'class') n.className = v;
+      else if (k === 'text') n.textContent = v;
+      else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? '' : v);
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) n.append(kid.nodeType ? kid : String(kid));
+    return n;
+  };
+  const safeUrl = (u) => (typeof u === 'string' && /^https:\/\//.test(u) ? u : null);
+  const fmtTime = (iso) => { try { const d = new Date(iso); return d.toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
+  const hashFix = (i) => {
+    const s = JSON.stringify([i.fix?.method, i.fix?.target, i.fix?.newValue, i.fix?.plan, i.instruction || '']);
+    let h = 5381; for (let k = 0; k < s.length; k++) h = ((h << 5) + h + s.charCodeAt(k)) | 0;
+    return (h >>> 0).toString(36);
+  };
+  let toastTimer;
+  const toast = (msg) => { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3200); };
+  const banner = (msg, kind = '') => { const b = $('banner'); if (!msg) { b.hidden = true; return; } b.className = 'notice ' + kind; b.textContent = msg; b.hidden = false; };
+
+  const state = {
+    issues: new Map(), runs: [], selected: null, statusFilter: 'active',
+    db: null, user: null, me: null, sample: null, mcp: null, engine: null, canWrite: true, names: {},
+    draft: null, suggestion: null, busy: false,
+  };
+  try { const s = localStorage.getItem('sf.status'); if (s) state.statusFilter = s; } catch {}
+
+  /* ---------- Rendering ---------- */
+  function filtered() {
+    const q = $('q').value.trim().toLowerCase();
+    const loc = $('fLoc').value, cat = $('fCat').value, sev = $('fSev').value;
+    return [...state.issues.values()].filter((i) => {
+      if (state.statusFilter === 'active' ? !ACTIVE.has(i.status) : state.statusFilter !== 'all' && i.status !== state.statusFilter) return false;
+      if (loc && i.locale !== loc) return false;
+      if (cat && i.category !== cat) return false;
+      if (sev && i.severity !== sev) return false;
+      if (q) {
+        const hay = [i.title, i.detail, (i.urls || []).join(' '), i.evidence?.current, i.fix?.newValue].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }).sort((a, b) => (SEV_RANK[a.severity] - SEV_RANK[b.severity]) || String(a.title).localeCompare(String(b.title)));
+  }
+
+  function renderCounts() {
+    const c = {}; for (const i of state.issues.values()) c[i.status] = (c[i.status] || 0) + 1;
+    const active = [...state.issues.values()].filter((i) => ACTIVE.has(i.status)).length;
+    const box = $('counts'); box.replaceChildren();
+    const btn = (key, n, label) => el('button', { class: 'count', 'aria-pressed': String(state.statusFilter === key), onclick: () => { state.statusFilter = key; try { localStorage.setItem('sf.status', key); } catch {} renderAll(); } },
+      el('span', { class: 'n', text: String(n) }), el('span', { class: 'l', text: label }));
+    box.append(btn('active', active, 'Active'));
+    for (const [k, label] of STATUS) if (c[k]) box.append(btn(k, c[k], label));
+    box.append(btn('all', state.issues.size, 'All'));
+  }
+
+  function renderList() {
+    const list = $('list'); list.replaceChildren();
+    if (!state.issues.size) { list.append(el('li', { class: 'empty', text: state.db ? 'No issues yet. Run a scan to fill this list.' : 'Loading issues…' })); return; }
+    const items = filtered();
+    if (!items.length) { list.append(el('li', { class: 'empty', text: 'Nothing matches these filters.' })); return; }
+    for (const i of items) {
+      list.append(el('li', {
+        class: 'row sev-' + i.severity, role: 'option', tabindex: '0', 'aria-selected': String(state.selected === i.id),
+        onclick: () => select(i.id), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(i.id); } },
+      },
+        el('span', { class: 'stripe' }),
+        el('div', {}, el('div', { class: 't', text: i.title }),
+          el('div', { class: 'meta' },
+            el('span', { class: 'chip loc', text: i.locale === 'all' ? 'site' : i.locale }),
+            el('span', { class: 'chip', text: CAT_LABEL[i.category] || i.category }),
+            i.occurrences > 1 ? el('span', { class: 'chip', text: i.occurrences + ' pages' }) : null)),
+        el('span', { class: 'pill st-' + i.status, text: STATUS_LABEL[i.status] || i.status })));
+    }
+  }
+
+  function renderRuns() {
+    const box = $('runs'); box.replaceChildren();
+    if (!state.runs.length) { box.append(el('span', { class: 'muted', text: 'No runs recorded yet.' })); return; }
+    for (const r of state.runs.slice(0, 6)) {
+      box.append(el('div', {}, el('span', { class: 'mono', text: fmtTime(r.finishedAt || r.startedAt) + '  ' }), el('b', { text: r.kind === 'apply' ? 'Apply' : 'Scan' }), ' ', el('span', { class: 'muted', text: r.summary || '' })));
+    }
+  }
+
+  const nameFromEmail = (e) => e.split('@')[0].split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
+  function who(id) { return !id || id === 'engine' || id === 'claude-connector' ? 'Engine' : (state.names[id] || (String(id).includes('@') ? nameFromEmail(id) : 'Someone')); }
+  async function resolveNames(ids) {
+    const need = [...new Set(ids)].filter((x) => x && x !== 'engine' && !(x in state.names));
+    if (!need.length || !state.user?.profiles) return;
+    try { const ps = await state.user.profiles(need); for (const id of need) state.names[id] = ps?.[id]?.name || 'Someone'; } catch {}
+  }
+
+  function renderOrder() {
+    const box = $('order'); box.replaceChildren();
+    const i = state.selected && state.issues.get(state.selected);
+    if (!i) { box.append(el('div', { class: 'empty', text: 'Select an issue to review it, correct the proposed fix, or approve it.' })); return; }
+    const d = state.draft;
+    const locked = !state.canWrite || i.status === 'applying';
+    const dirty = d && (d.method !== (i.fix?.method || 'manual') || d.target !== (i.fix?.target || '') || d.newValue !== (i.fix?.newValue || '') || d.plan !== (i.fix?.plan || '') || d.instruction !== (i.instruction || ''));
+
+    // Head
+    box.append(el('div', { class: 'order-head' },
+      el('div', { class: 'ids' },
+        el('span', { class: 'pill st-' + i.status, text: STATUS_LABEL[i.status] || i.status }),
+        el('span', { class: 'chip loc', text: i.locale === 'all' ? 'site-wide' : i.locale }),
+        el('span', { class: 'chip', text: (CAT_LABEL[i.category] || i.category) + ' · ' + i.severity }),
+        el('span', { class: 'chip mono', text: i.type })),
+      el('h2', { text: i.title }),
+      i.detail ? el('p', { class: 'muted', style: 'margin:0', text: i.detail }) : null));
+
+    // Evidence
+    const urls = (i.urls || []).map((u) => { const s = safeUrl(u); return el('li', {}, s ? el('a', { href: s, target: '_blank', rel: 'noopener', class: 'mono', text: u.replace('https://', '') }) : el('span', { class: 'mono', text: u })); });
+    box.append(el('div', { class: 'sec' }, el('h3', { text: 'What the scanner saw' }),
+      el('div', { class: 'evidence' },
+        i.evidence?.current ? el('div', {}, el('span', { class: 'muted', text: 'Currently: ' }), el('span', { text: i.evidence.current })) : null,
+        i.evidence?.expected ? el('div', {}, el('span', { class: 'muted', text: 'Expected: ' }), el('span', { text: i.evidence.expected })) : null,
+        urls.length ? el('ul', {}, urls) : null,
+        i.occurrences > 1 ? el('div', { class: 'muted', text: `Seen on ${i.occurrences} pages, first ${fmtTime(i.firstSeen)}.` }) : (i.firstSeen ? el('div', { class: 'muted', text: 'First seen ' + fmtTime(i.firstSeen) + '.' }) : null))));
+
+    // Proposed fix (editable)
+    const methodSel = el('select', { id: 'fixMethod', disabled: locked }, Object.entries(METHODS).map(([k, v]) => el('option', { value: k, selected: d.method === k, text: v })));
+    methodSel.addEventListener('change', () => { d.method = methodSel.value; renderOrder(); });
+    const target = el('input', { type: 'text', id: 'fixTarget', value: d.target, disabled: locked, placeholder: 'Resource, field or URL to change' });
+    target.addEventListener('input', () => { d.target = target.value; markDirty(); });
+    const newVal = el('textarea', { id: 'fixNew', disabled: locked, rows: '3', placeholder: 'Replacement text or link' }); newVal.value = d.newValue;
+    newVal.addEventListener('input', () => { d.newValue = newVal.value; markDirty(); });
+    const plan = el('textarea', { id: 'fixPlan', disabled: locked, rows: '4', placeholder: 'Steps the engine follows' }); plan.value = d.plan;
+    plan.addEventListener('input', () => { d.plan = plan.value; markDirty(); });
+    const instr = el('textarea', { id: 'fixInstr', disabled: locked, rows: '3', placeholder: 'Tell the fixer how to adjust, e.g. "use Sie, not du" or "link to /de/pages/stores instead"' }); instr.value = d.instruction;
+    instr.addEventListener('input', () => { d.instruction = instr.value; markDirty(); });
+
+    const saveBtn = el('button', { id: 'btnSave', disabled: locked || !dirty, onclick: saveDraft, text: i.status === 'approved' ? 'Save changes (withdraws approval)' : 'Save changes' });
+    const reviseBtn = el('button', { class: 'ghost', disabled: locked || !state.sample || state.busy, onclick: reviseWithClaude, text: state.busy ? 'Claude is revising…' : 'Revise fix with Claude' });
+    const fixSec = el('div', { class: 'sec' }, el('h3', { text: 'Proposed fix' }),
+      el('div', { class: 'grid2' },
+        el('label', { class: 'field' }, 'How', methodSel),
+        el('label', { class: 'field' }, 'Where', target)),
+      el('label', { class: 'field' }, 'New value', newVal),
+      el('label', { class: 'field' }, 'Steps', plan),
+      el('label', { class: 'field' }, 'Your instructions for this fix', instr),
+      el('div', { class: 'actions' }, saveBtn, reviseBtn, !state.sample ? el('span', { class: 'muted', text: 'Claude revisions are not available in this view.' }) : null));
+    if (state.suggestion) {
+      const s = state.suggestion;
+      fixSec.append(el('div', { class: 'suggest' },
+        el('b', { text: 'Claude suggests' }),
+        s.method ? el('div', {}, el('span', { class: 'muted', text: 'How: ' }), METHODS[s.method] || s.method) : null,
+        s.target ? el('div', {}, el('span', { class: 'muted', text: 'Where: ' }), s.target) : null,
+        s.newValue ? el('div', {}, el('span', { class: 'muted', text: 'New value: ' }), s.newValue) : null,
+        s.plan ? el('div', {}, el('span', { class: 'muted', text: 'Steps: ' }), s.plan) : null,
+        s.note ? el('div', { class: 'muted', text: s.note }) : null,
+        el('div', { class: 'actions' },
+          el('button', { class: 'primary', onclick: () => { Object.assign(d, { method: METHODS[s.method] ? s.method : d.method, target: s.target ?? d.target, newValue: s.newValue ?? d.newValue, plan: s.plan ?? d.plan }); state.suggestion = null; renderOrder(); }, text: 'Use suggestion' }),
+          el('button', { class: 'ghost', onclick: () => { state.suggestion = null; renderOrder(); }, text: 'Discard' }))));
+    }
+    box.append(fixSec);
+
+    // Approval
+    const approvedValid = i.status === 'approved' && i.approval?.hash === hashFix(i);
+    const ap = el('div', { class: 'approval' + (approvedValid ? ' done' : '') });
+    if (i.status === 'applied') {
+      ap.append(el('b', { text: 'Applied' }), el('span', { class: 'muted', text: (i.result?.note || 'The engine reports the change is live.') + (i.result?.at ? ' · ' + fmtTime(i.result.at) : '') }),
+        el('div', { class: 'actions' }, el('button', { disabled: locked, onclick: () => setStatus('open', 'Reopened'), text: 'Reopen' })));
+    } else if (i.status === 'failed') {
+      ap.append(el('b', { text: 'Last attempt failed' }), el('span', { text: i.result?.note || 'No details from the engine.' }),
+        el('div', { class: 'actions' }, el('button', { class: 'primary', disabled: locked || dirty, onclick: approve, text: 'Approve again' })));
+    } else if (approvedValid) {
+      ap.append(el('b', { text: 'Approved for automation' }),
+        el('span', { class: 'muted', text: `By ${who(i.approval.by)} · ${fmtTime(i.approval.at)}. Runs with the engine's next run.` }),
+        el('div', { class: 'actions' }, el('button', { disabled: locked, onclick: () => setStatus('open', 'Approval withdrawn'), text: 'Withdraw approval' })));
+    } else if (i.status === 'applying') {
+      ap.append(el('b', { text: 'The engine is applying this fix now.' }));
+    } else {
+      const manual = d.method === 'manual';
+      ap.append(el('b', { text: manual ? 'Manual fix' : 'Approve this automation' }),
+        el('span', { class: 'muted', text: manual ? 'No automation for this one. Mark it done once a person has changed it.' :
+          d.method === 'shopify_translation' ? 'The engine writes the new value as the translation through the Shopify connector.' :
+          d.method === 'theme_code' ? 'The engine edits a copy of the live theme. You publish the copy yourself.' :
+          'The engine follows the steps in Chrome, in Shopify admin, signed in as you.' }),
+        el('div', { class: 'actions' },
+          manual ? el('button', { class: 'ok', disabled: locked || dirty, onclick: () => setStatus('applied', 'Marked done by hand', { result: { at: new Date().toISOString(), ok: true, note: 'Changed by hand.' } }), text: 'Mark done' })
+            : el('button', { class: 'primary', disabled: locked || dirty || !d.newValue && !d.plan, onclick: approve, text: 'Approve' }),
+          el('button', { class: 'ghost', disabled: locked, onclick: () => setStatus('needs_instruction', 'Flagged for instructions'), text: 'Needs instruction' }),
+          el('button', { class: 'ghost', disabled: locked, onclick: () => setStatus('wont_fix', "Marked won't fix"), text: "Won't fix" })),
+        ...(dirty ? [el('span', { class: 'muted', text: 'Save your changes first.' })] : []));
+    }
+    box.append(el('div', { class: 'sec' }, el('h3', { text: 'Approval' }), ap));
+
+    // Scanner mistake
+    if (i.status !== 'scanner_mistake') {
+      const reason = el('input', { type: 'text', id: 'mReason', placeholder: 'Why is this not a real issue?', disabled: locked });
+      const scopeName = 'scope-' + i.id;
+      box.append(el('div', { class: 'sec' }, el('h3', { text: 'Scanner mistake?' }),
+        el('div', { class: 'mistake' },
+          reason,
+          el('div', { class: 'radios' },
+            el('label', {}, el('input', { type: 'radio', name: scopeName, value: 'issue', checked: true }), 'Ignore this finding only'),
+            el('label', {}, el('input', { type: 'radio', name: scopeName, value: 'similar' }), 'Ignore every similar finding')),
+          el('div', { class: 'actions' }, el('button', { class: 'danger', disabled: locked, onclick: () => markMistake(reason.value, document.querySelector(`input[name="${scopeName}"]:checked`)?.value || 'issue'), text: 'Mark as scanner mistake' })))));
+    } else {
+      box.append(el('div', { class: 'sec' }, el('h3', { text: 'Scanner mistake' }),
+        el('div', { class: 'mistake' }, el('span', { text: i.mistake?.reason || 'No reason given.' }),
+          el('span', { class: 'muted', text: i.mistake?.scope === 'similar' ? 'Later scans skip every similar finding.' : 'Later scans skip this finding.' }),
+          el('div', { class: 'actions' }, el('button', { disabled: locked, onclick: undoMistake, text: 'Undo, it is a real issue' })))));
+    }
+
+    // Log
+    const log = (i.log || []).slice(-12).reverse();
+    if (log.length) box.append(el('div', { class: 'sec' }, el('h3', { text: 'History' }),
+      el('ul', { class: 'log' }, log.map((e) => el('li', {}, el('time', { text: fmtTime(e.at) }), el('span', {}, el('b', { text: who(e.by) + ' ' }), e.text))))));
+  }
+
+  function markDirty() {
+    const i = state.issues.get(state.selected), d = state.draft; if (!i || !d) return;
+    const dirty = d.method !== (i.fix?.method || 'manual') || d.target !== (i.fix?.target || '') || d.newValue !== (i.fix?.newValue || '') || d.plan !== (i.fix?.plan || '') || d.instruction !== (i.instruction || '');
+    const b = $('btnSave'); if (b) b.disabled = !dirty || !state.canWrite;
+  }
+
+  function renderAll() { renderCounts(); renderList(); renderOrder(); renderRuns(); }
+
+  function select(id) {
+    const i = state.issues.get(id); if (!i) return;
+    state.selected = id; state.suggestion = null;
+    state.draft = { method: i.fix?.method || 'manual', target: i.fix?.target || '', newValue: i.fix?.newValue || '', plan: i.fix?.plan || '', instruction: i.instruction || '' };
+    renderList(); renderOrder();
+    resolveNames([(i.approval || {}).by, ...(i.log || []).map((e) => e.by)]).then(renderOrder);
+    if (window.matchMedia('(max-width: 900px)').matches) $('order').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /* ---------- Writes ---------- */
+  async function writeIssue(id, patch, logText) {
+    if (!state.db) return false;
+    const cur = state.issues.get(id); if (!cur) return false;
+    const entry = { at: new Date().toISOString(), by: state.me || null, text: logText };
+    const log = [...(cur.log || []), entry].slice(-30);
+    try {
+      await state.db.collection('issues').doc(id).update({ ...patch, log, updatedAt: entry.at });
+      return true;
+    } catch (e) {
+      toast(e?.code === 'permission_denied' ? 'You can view this board but not change it.' : 'Could not save: ' + (e?.message || 'unknown error'));
+      return false;
+    }
+  }
+
+  async function saveDraft() {
+    const i = state.issues.get(state.selected), d = state.draft; if (!i || !d) return;
+    const wasApproved = i.status === 'approved';
+    const patch = { fix: { method: d.method, target: d.target, newValue: d.newValue, plan: d.plan }, instruction: d.instruction };
+    if (wasApproved || i.status === 'failed' || (i.status === 'needs_instruction' && d.instruction)) patch.status = 'open';
+    if (await writeIssue(i.id, patch, wasApproved ? 'Edited the fix, approval withdrawn' : 'Edited the fix')) toast('Saved');
+  }
+
+  async function approve() {
+    const i = state.issues.get(state.selected); if (!i) return;
+    const at = new Date().toISOString();
+    if (await writeIssue(i.id, { status: 'approved', approval: { by: state.me || null, at, hash: hashFix(i) } }, 'Approved the automation')) toast('Approved. Runs with the next apply.');
+  }
+
+  async function setStatus(status, text, extra = {}) {
+    const i = state.issues.get(state.selected); if (!i) return;
+    if (await writeIssue(i.id, { status, ...extra }, text)) toast(text);
+  }
+
+  async function markMistake(reason, scope) {
+    const i = state.issues.get(state.selected); if (!i || !state.db) return;
+    const r = (reason || '').trim();
+    if (!r) { toast('Add a reason, so the scanner can learn from it.'); $('mReason')?.focus(); return; }
+    try {
+      await state.db.collection('rules').doc('r-' + i.id).set({
+        sourceIssue: i.id, type: i.type, category: i.category, locale: i.locale, scope,
+        match: scope === 'similar' ? (i.matchKey || i.type) : i.id, reason: r, by: state.me || null, at: new Date().toISOString(), active: true,
+      });
+    } catch (e) { toast('Could not save the rule: ' + (e?.message || 'unknown error')); return; }
+    if (await writeIssue(i.id, { status: 'scanner_mistake', mistake: { reason: r, scope } }, 'Marked as scanner mistake: ' + r)) toast('Marked. Later scans will skip it.');
+  }
+
+  async function undoMistake() {
+    const i = state.issues.get(state.selected); if (!i || !state.db) return;
+    try { await state.db.collection('rules').doc('r-' + i.id).update({ active: false }); } catch {}
+    await writeIssue(i.id, { status: 'open', mistake: null }, 'Undid scanner mistake');
+  }
+
+  /* ---------- Claude revision ---------- */
+  async function reviseWithClaude() {
+    const i = state.issues.get(state.selected), d = state.draft; if (!i || !state.sample) return;
+    state.busy = true; renderOrder();
+    const prompt = `You help fix issues on ahooga.bike, a Shopify store for Ahooga, a Belgian folding e-bike brand (Max platform: A-MAX, E-MAX). Languages: NL (default, no prefix), EN (/en), FR (/fr), DE (/de) on be.ahooga.bike.
+Revise the proposed fix for the issue below, following the reviewer's instructions exactly. Write any customer-facing text in the issue's language, natural and brand-appropriate. Keep links inside the same language prefix.
+Allowed methods: shopify_translation (write a translation of a Shopify resource field), shopify_admin (edit in Shopify admin via Chrome), theme_code (edit theme files on a theme copy), manual.
+Return JSON only: {"method": string, "target": string, "newValue": string, "plan": string, "note": string}. "plan" is short numbered steps. "note" is one sentence on what you changed and anything the reviewer should check.
+
+Issue:
+${JSON.stringify({ type: i.type, category: i.category, language: i.locale, title: i.title, detail: i.detail, urls: (i.urls || []).slice(0, 5), current: i.evidence?.current, expected: i.evidence?.expected })}
+
+Current proposed fix:
+${JSON.stringify({ method: d.method, target: d.target, newValue: d.newValue, plan: d.plan })}
+
+Reviewer's instructions:
+${d.instruction || '(none, improve the fix if needed)'}`;
+    try {
+      const out = await state.sample.json(prompt, { modelTier: 'default' });
+      state.suggestion = out && typeof out === 'object' ? {
+        method: String(out.method || ''), target: out.target != null ? String(out.target) : null,
+        newValue: out.newValue != null ? String(out.newValue) : null, plan: out.plan != null ? String(out.plan) : null, note: out.note ? String(out.note) : '',
+      } : null;
+      if (!state.suggestion) toast('Claude returned nothing usable. Try rewording the instruction.');
+    } catch (e) {
+      if (e?.code === 'not_granted') { state.sample = null; toast('Claude revisions are not set up on this dashboard (missing API key).'); }
+      else if (e?.code === 'rate_limited') toast('Too many requests. Wait a moment and try again.');
+      else toast('Claude could not revise this fix: ' + (e?.message || e?.code || 'unknown error'));
+    } finally { state.busy = false; renderOrder(); }
+  }
+
+  /* ---------- Engine (scheduled task) ---------- */
+  function engineText() {
+    const s = $('engineState');
+    const lr = state.runs[0];
+    s.replaceChildren(el('b', { text: 'Scans and fixes run on the scheduled task in Claude. ' }),
+      lr ? `Last run ${fmtTime(lr.finishedAt || lr.startedAt)}.` : 'No run recorded yet.');
+  }
+  function updateButtons() {}
+  function refreshEngine() {}
+
+  /* ---------- Boot ---------- */
+  $('q').addEventListener('input', renderList);
+  for (const id of ['fLoc', 'fCat', 'fSev']) $(id).addEventListener('change', renderList);
+  renderAll(); engineText();
+
+  (async () => {
+    const db = await window.claude?.use?.('db');
+    if (!db) { $('list').replaceChildren(el('li', { class: 'empty', text: 'The issue board could not be reached.' })); banner('The issue board could not be reached. Reload the page.'); return; }
+    state.db = db;
+    const loadTimer = setTimeout(() => { if (!state.issues.size) banner('Issues are taking long to load. Check your connection.'); }, 10000);
+    db.collection('issues').onSnapshot((snap) => {
+      clearTimeout(loadTimer); banner('');
+      state.issues = new Map(snap.docs.map((doc) => [doc.id, { id: doc.id, ...doc.data() }]));
+      if (state.selected && !state.issues.has(state.selected)) state.selected = null;
+      renderCounts(); renderList();
+      // Refresh the open work order unless the reviewer has unsaved edits.
+      const i = state.selected && state.issues.get(state.selected);
+      if (i && state.draft) {
+        if (!document.activeElement || !['fixTarget', 'fixNew', 'fixPlan', 'fixInstr', 'mReason'].includes(document.activeElement.id)) {
+          state.draft = { method: i.fix?.method || 'manual', target: i.fix?.target || '', newValue: i.fix?.newValue || '', plan: i.fix?.plan || '', instruction: i.instruction || '' };
+          renderOrder();
+        }
+      }
+    }, (e) => { clearTimeout(loadTimer); banner('Could not load issues: ' + (e?.message || e?.code)); });
+    db.collection('runs').orderBy('startedAt', 'desc').limit(10).onSnapshot((snap) => { state.runs = snap.docs.map((x) => x.data()); renderRuns(); engineText(); }, () => {});
+
+    const user = await window.claude?.use?.('user');
+    state.user = user;
+    if (user) {
+      try { state.me = await user.id(); } catch {}
+      try { const can = await user.can('data.write'); if (can === false) { state.canWrite = false; banner('You can view this board. Only editors can change issues.', 'info'); } } catch {}
+      renderOrder(); updateButtons();
+    }
+  })();
+
+  (async () => { state.sample = await window.claude?.use?.('sample'); renderOrder(); })();
+})();
+</script>
+</body>
+</html>
