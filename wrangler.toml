@@ -24,8 +24,8 @@ migrations_dir = "migrations"
 [vars]
 # Cloudflare Access (Zero Trust): your team domain and the application's AUD tag.
 # Example: ACCESS_TEAM_DOMAIN = "ahooga.cloudflareaccess.com"
-ACCESS_TEAM_DOMAIN = ""
-ACCESS_AUD = ""
+ACCESS_TEAM_DOMAIN = "ahoogahouse-1050-be.cloudflareaccess.com"
+ACCESS_AUD = "a6f078358b9ccd540db5629d2ce4c9872baa1fa8f9b75ab9d72791fb16ca44f4"
 # Who can change data. Comma-separated emails, or "*@ahooga.bike", or "*" for everyone signed in.
 EDITOR_EMAILS = "*@ahooga.bike"
 # Model for "Revise fix with Claude" and any module that asks Claude.
