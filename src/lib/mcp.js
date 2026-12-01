@@ -60,7 +60,7 @@ async function handleOne(msg, ctx) {
       return reply({
         protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'ahooga-dashboard', version: '0.1.0' },
+        serverInfo: { name: 'mkt-dashboard-alix', version: '0.1.0' },
         instructions: 'Data store behind the Ahooga dashboard. Each module (tool) keeps documents in collections. Call list_modules first to see modules and collections.',
       });
     case 'ping': return reply({});

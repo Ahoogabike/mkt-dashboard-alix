@@ -80,6 +80,7 @@ export default {
       const mcp = url.pathname.match(/^\/mcp\/([^/]+)\/?$/);
       if (mcp) {
         if (!env.MCP_TOKEN || env.MCP_TOKEN.length < 24 || !safeEqual(mcp[1], env.MCP_TOKEN)) return new Response('Not found', { status: 404 });
+        await store.ensureSchema(env.DB);
         return handleMcp(request, { db: env.DB, registry: (await registry(env, url)).list, modules: (await registry(env, url)).ids });
       }
 
@@ -88,7 +89,7 @@ export default {
         if (url.pathname.startsWith('/api/')) return err('unauthenticated', 'Sign in through Cloudflare Access.', 401);
         return new Response('Sign in required. Open this dashboard through its Cloudflare Access URL.', { status: 401, headers: { 'content-type': 'text/plain; charset=utf-8' } });
       }
-      if (url.pathname.startsWith('/api/')) return await api(request, env, url, user);
+      if (url.pathname.startsWith('/api/')) { await store.ensureSchema(env.DB); return await api(request, env, url, user); }
 
       const res = await env.ASSETS.fetch(request);
       const h = new Headers(res.headers);

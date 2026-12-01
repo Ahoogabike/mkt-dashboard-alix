@@ -1,5 +1,5 @@
 {
-  "name": "ahooga-dashboard",
+  "name": "mkt-dashboard-alix",
   "version": "0.1.0",
   "description": "Ahooga marketing dashboard: Site Fixer, Mention radar, Journey News Tracker and more (Cloudflare Worker + D1)",
   "private": true,
@@ -7,9 +7,9 @@
   "license": "UNLICENSED",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler d1 migrations apply ahooga-dashboard --remote && wrangler deploy",
-    "db:migrate:local": "wrangler d1 migrations apply ahooga-dashboard --local",
-    "db:migrate:remote": "wrangler d1 migrations apply ahooga-dashboard --remote",
+    "deploy": "wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply mkt-dashboard-alix --local",
+    "db:migrate:remote": "wrangler d1 migrations apply mkt-dashboard-alix --remote",
     "add-module": "node scripts/add-module.mjs",
     "test": "node test/smoke.mjs"
   },

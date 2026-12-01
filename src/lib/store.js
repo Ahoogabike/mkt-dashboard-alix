@@ -6,6 +6,21 @@ export class StoreError extends Error {
 
 const SEG = /^[A-Za-z0-9_.@:+-]{1,200}$/;
 
+// Create the tables on first use, so a plain `wrangler deploy` (as Workers Builds runs it) is enough.
+// Same statements as migrations/0001_init.sql; all idempotent.
+let schemaReady = null;
+export function ensureSchema(db) {
+  schemaReady ||= db.batch([
+    db.prepare(`CREATE TABLE IF NOT EXISTS docs (
+      module TEXT NOT NULL, path TEXT NOT NULL, collection TEXT NOT NULL, id TEXT NOT NULL,
+      data TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL, updated_by TEXT,
+      PRIMARY KEY (module, path))`),
+    db.prepare('CREATE INDEX IF NOT EXISTS docs_by_collection ON docs (module, collection, updated_at)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS module_clock (module TEXT PRIMARY KEY, changed_at TEXT NOT NULL)'),
+  ]).catch((e) => { schemaReady = null; throw e; });
+  return schemaReady;
+}
+
 export function parsePath(path, { doc = true } = {}) {
   if (typeof path !== 'string') throw new StoreError('invalid_argument', 'path must be a string');
   const parts = path.split('/').filter(Boolean);

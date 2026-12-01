@@ -28,23 +28,17 @@ Claude scheduled tasks ──connector──▶ /mcp/<MCP_TOKEN>  (same D1 data)
 
 You need: Cloudflare account access, Node 20+, this repo on GitHub.
 
-1. **Install and create the database**
-   ```sh
-   npm install
-   npx wrangler login
-   npx wrangler d1 create ahooga-dashboard
-   ```
-   Paste the printed `database_id` into `wrangler.toml`.
+1. **Connect the repo** (done): Workers & Pages → `mkt-dashboard-alix` builds from GitHub on every push to `main`. Deploy command: `npx wrangler deploy`. The first deploy creates the D1 database `mkt-dashboard-alix`, and the Worker creates its tables on first use, so no manual database step.
 
-2. **Secrets**
-   ```sh
-   npx wrangler secret put ANTHROPIC_API_KEY   # from console.anthropic.com
-   npx wrangler secret put MCP_TOKEN           # generate: openssl rand -hex 32
-   ```
+2. **Secrets**: Workers & Pages → mkt-dashboard-alix → Settings → Variables and Secrets → add, type *Secret*:
+   - `ANTHROPIC_API_KEY`: from console.anthropic.com
+   - `MCP_TOKEN`: a long random string (e.g. `openssl rand -hex 32`)
 
-3. **Deploy once** (also creates the tables): `npm run deploy`. Note the URL, e.g. `https://ahooga-dashboard.<account>.workers.dev`. Every request now returns 401 until Access is set up. That's expected.
+   Or from a terminal: `npx wrangler secret put ANTHROPIC_API_KEY` (and `MCP_TOKEN`).
 
-4. **Optional custom domain**: if `ahooga.bike` DNS is on Cloudflare, Workers & Pages → ahooga-dashboard → Settings → Domains & Routes → add `dashboard.ahooga.bike`.
+3. **Check it's up**: open the Worker URL (`https://mkt-dashboard-alix.<account>.workers.dev`). It answers "Sign in required" (401) until Access is set up. That's expected.
+
+4. **Optional custom domain**: if `ahooga.bike` DNS is on Cloudflare, Workers & Pages → mkt-dashboard-alix → Settings → Domains & Routes → add `dashboard.ahooga.bike`.
 
 5. **Cloudflare Access** (Zero Trust dashboard)
    - Settings → Authentication → add **Microsoft Entra ID** as a login method (or One-time PIN to start).
@@ -53,9 +47,7 @@ You need: Cloudflare account access, Node 20+, this repo on GitHub.
    - On the first application, copy the **Application Audience (AUD) tag**.
    - Workers.dev host only: in the Worker's Settings → Domains & Routes, turn on Cloudflare Access for the workers.dev route, then use the AUD that creates.
 
-6. **Point the Worker at Access**: in `wrangler.toml` set `ACCESS_TEAM_DOMAIN` (e.g. `ahooga.cloudflareaccess.com`) and `ACCESS_AUD`, then `npm run deploy` again. Open the dashboard. You should land on the Microsoft sign-in.
-
-7. **Deploy on every push (GitHub)**: Workers & Pages → ahooga-dashboard → Settings → Build → Connect to Git → pick this repo. Build command: *(empty)*. Deploy command: `npm run deploy`. Pushes to `main` now go live, and other branches get preview URLs.
+6. **Point the Worker at Access**: in `wrangler.toml` set `ACCESS_TEAM_DOMAIN` (e.g. `ahooga.cloudflareaccess.com`) and `ACCESS_AUD`, then commit and push (Workers Builds redeploys). Open the dashboard. You should land on the Microsoft sign-in.
 
 ## Connect Claude (scheduled tasks and data migration)
 

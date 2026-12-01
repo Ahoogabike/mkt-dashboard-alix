@@ -45,7 +45,7 @@ ok(s.status !== 200 ? ['not_granted', 'upstream_error'].includes(s.data?.error?.
 const wrong = await fetch(`${BASE}/mcp/wrong-token-wrong-token-wrong`, { method: 'POST', body: '{}' });
 ok(wrong.status === 404, 'MCP wrong token -> 404');
 const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'smoke', version: '1' } });
-ok(init.data?.result?.serverInfo?.name === 'ahooga-dashboard', 'MCP initialize');
+ok(init.data?.result?.serverInfo?.name === 'mkt-dashboard-alix', 'MCP initialize');
 const notif = await fetch(`${BASE}/mcp/${TOKEN}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) });
 ok(notif.status === 202, 'MCP notification -> 202');
 const tools = await rpc('tools/list', {});

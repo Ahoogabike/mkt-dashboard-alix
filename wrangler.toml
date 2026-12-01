@@ -1,4 +1,4 @@
-name = "ahooga-dashboard"
+name = "mkt-dashboard-alix"
 main = "src/index.js"
 compatibility_date = "2025-11-01"
 # The workers.dev URL stays on, but every request is checked by the Worker itself
@@ -16,8 +16,9 @@ run_worker_first = true
 
 [[d1_databases]]
 binding = "DB"
-database_name = "ahooga-dashboard"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"   # wrangler d1 create ahooga-dashboard
+database_name = "mkt-dashboard-alix"
+# No database_id: Wrangler creates the database on the first deploy and reuses it after that.
+# To pin it, paste the ID from the Cloudflare dashboard (D1 > mkt-dashboard-alix) here.
 migrations_dir = "migrations"
 
 [vars]
