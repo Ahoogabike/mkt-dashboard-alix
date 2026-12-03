@@ -2,12 +2,22 @@
 // can read and write module data. Add it in claude.ai as a custom connector:
 //   https://<your-host>/mcp/<MCP_TOKEN>
 import * as store from './store.js';
+import * as mods from './modules.js';
 
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const BY = 'claude-connector';
 
 const TOOLS = [
-  { name: 'list_modules', description: 'List the dashboard modules (tools) and the collections each one holds, with document counts and last change.',
+  { name: 'add_module', description: 'Plug a page into the dashboard as a new tool, live at once (no redeploy). To bring in a Claude artifact: read its HTML (read_artifact) and pass it whole as html, with the artifact link as source. The page keeps working: its window.claude db/user/sample/downloads calls go to the dashboard, with data namespaced under the module id. Then move its data with bulk_set if it had any. url instead of html shows an external https page in a frame (only works if that site allows framing). replace=true updates an existing live tool.',
+    inputSchema: { type: 'object', required: ['title'], properties: {
+      id: { type: 'string', description: 'lowercase-dashes id, e.g. "dealer-map". Defaults to the title slug.' },
+      title: { type: 'string' }, description: { type: 'string', description: 'One line shown on the overview card.' },
+      icon: { type: 'string', enum: mods.ICONS }, html: { type: 'string', description: 'The complete page HTML.' },
+      url: { type: 'string' }, source: { type: 'string', description: 'Where the page came from, e.g. the claude.ai artifact link.' },
+      replace: { type: 'boolean' } } } },
+  { name: 'remove_module', description: 'Remove a live tool from the dashboard. Its data is kept. Tools that ship in the code cannot be removed here.',
+    inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } }, annotations: { destructiveHint: true } },
+  { name: 'list_modules', description: 'List the dashboard modules (tools): origin "code" (shipped with the Worker) or "live" (plugged in), and the collections each one holds, with document counts and last change.',
     inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true } },
   { name: 'list_docs', description: 'List documents in a module collection, e.g. module "mention-radar", collection "mentions". Use offset/nextOffset to page. updated_since (ISO time) returns only documents changed after it.',
     inputSchema: { type: 'object', required: ['module', 'collection'], properties: {
@@ -36,7 +46,7 @@ async function callTool(name, args, ctx) {
   switch (name) {
     case 'list_modules': {
       const out = [];
-      for (const m of ctx.registry) out.push({ id: m.id, title: m.title, description: m.description || '', collections: await store.collections(db, m.id) });
+      for (const m of ctx.registry) out.push({ id: m.id, title: m.title, description: m.description || '', origin: m.origin, kind: m.kind, ...(m.source ? { source: m.source } : {}), collections: await store.collections(db, m.id) });
       return out;
     }
     case 'list_docs': return store.listDocs(db, mod(args.module), args.collection, { limit: args.limit, offset: args.offset, since: args.updated_since });
@@ -45,6 +55,8 @@ async function callTool(name, args, ctx) {
     case 'update_doc': return store.updateDoc(db, mod(args.module), args.path, args.patch, { by: BY });
     case 'bulk_set': return store.bulkSet(db, mod(args.module), args.docs, { by: BY });
     case 'delete_doc': return store.deleteDoc(db, mod(args.module), args.path);
+    case 'add_module': return mods.saveModule(ctx.env, ctx.url, args, BY);
+    case 'remove_module': return mods.removeModule(ctx.env, ctx.url, args.id);
     default: throw new store.StoreError('invalid_argument', `unknown tool "${name}"`);
   }
 }
@@ -61,7 +73,7 @@ async function handleOne(msg, ctx) {
         protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'mkt-dashboard-alix', version: '0.1.0' },
-        instructions: 'Data store behind the Ahooga dashboard. Each module (tool) keeps documents in collections. Call list_modules first to see modules and collections.',
+        instructions: 'Data store behind the Ahooga dashboard. Each module (tool) keeps documents in collections. Call list_modules first to see modules and collections. To plug a Claude artifact into the dashboard, read its HTML and call add_module.',
       });
     case 'ping': return reply({});
     case 'tools/list': return reply({ tools: TOOLS });

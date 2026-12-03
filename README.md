@@ -7,6 +7,7 @@ One Cloudflare Worker that hosts Ahooga's internal marketing tools behind a Micr
 | Site Fixer | `/m/site-fixer/` | `issues`, `rules`, `runs`, `config` | Site Fixer scheduled task (on Alix's computer) |
 | Mention radar | `/m/mention-radar/` | `mentions`, `radar` | Daily mention sweep scheduled task |
 | Journey News Tracker | `/m/journey-tracker/` | `items` | Biweekly Customer Journey News task |
+| *Plugged-in tools* | `/m/<id>/` (page stored in D1) | their own | Added from Manage tools or the connector |
 
 ## How it fits together
 
@@ -55,14 +56,32 @@ claude.ai → Settings → Connectors → **Add custom connector**
 - Name: `Ahooga Dashboard`
 - URL: `https://<dashboard host>/mcp/<MCP_TOKEN>`
 
-Tools it offers: `list_modules`, `list_docs`, `get_doc`, `set_doc`, `update_doc`, `bulk_set`, `delete_doc`. Treat the URL like a password: anyone with it can read and write dashboard data. To rotate it, set a new `MCP_TOKEN` and update the connector.
+Tools it offers: `list_modules`, `add_module`, `remove_module`, `list_docs`, `get_doc`, `set_doc`, `update_doc`, `bulk_set`, `delete_doc`. Treat the URL like a password: anyone with it can read and write dashboard data. To rotate it, set a new `MCP_TOKEN` and update the connector.
 
 **Move the existing data** (one time, once the connector is added). In a Claude chat with both the artifacts tools and this connector, ask:
 > Copy every document from the Site Fixer artifact (collections issues, rules, runs, config), the Mention radar artifact (mentions, radar) and the Journey News Tracker artifact (items) into the Ahooga Dashboard connector, modules site-fixer, mention-radar and journey-tracker, same paths. Use bulk_set in batches of 100, then compare counts.
 
 **Switch the scheduled tasks**: in each task's prompt, replace "write to the artifact's database" with "write through the Ahooga Dashboard connector, module `<id>`", keeping the same collections and fields. Run each once and check the page.
 
-## Add a tool
+## Plug in a tool (live, no deploy)
+
+Three ways, all landing in the same place (the `modules` table in D1). A plugged-in tool appears in the sidebar for everyone at once and gets its own data namespace, exactly like the built-in ones.
+
+1. **Ask Claude** (chat with the Ahooga Dashboard connector and the artifacts tools):
+   > Plug artifact https://claude.ai/artifact/… into the dashboard as "Dealer map", icon chart, and move its data across.
+
+   Claude reads the artifact's HTML, calls `add_module`, then copies its database with `bulk_set`.
+2. **Manage tools page** (`#/admin`, editors only): upload the artifact's `.html`, paste the HTML, or link an external `https://` page. Edit a tool's title, icon or page, or remove it (its data is kept).
+3. **Terminal**: `DASHBOARD_URL=https://… MCP_TOKEN=… npm run add-module -- page.html dealer-map "Dealer map" --icon chart --live`
+
+Notes
+- Works for artifacts that are web pages. Docs, Slides, Sheets and Data artifacts have no standalone page to export.
+- "Link to a page" shows the page in a frame. Sites that refuse framing, including claude.ai, stay blank: use the HTML.
+- Pages up to 1.9 MB. Bigger ones go in the code (below).
+- Tools in `public/modules.json` win on an id clash and can't be removed from the page.
+- A plugged-in page runs on the dashboard's origin with the viewer's session, like the built-in tools, so only editors can add one.
+
+## Add a tool to the code
 
 From a saved HTML page, such as a Claude artifact's code:
 ```sh
@@ -99,4 +118,8 @@ All routes need an Access session. Writes need an editor.
 | PATCH | `/api/m/<tool>/doc` | `{path, patch}` shallow merge, `a.b` keys allowed |
 | DELETE | `/api/m/<tool>/doc` | `?path=items/abc` |
 | GET | `/api/m/<tool>/clock` | last change time |
+| GET | `/api/modules` | all tools, `origin` `code` or `live` |
+| POST | `/api/modules` | `{title, id?, description?, icon?, html \| url, source?}` add a live tool |
+| PUT | `/api/modules/<id>` | same body, replaces; `keepHtml: true` edits details only |
+| DELETE | `/api/modules/<id>` | remove a live tool (data kept) |
 | POST | `/api/sample` | `{prompt, json?}` → `{text}` or `{json}` |
