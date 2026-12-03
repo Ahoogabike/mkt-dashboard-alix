@@ -49,7 +49,7 @@ ok(init.data?.result?.serverInfo?.name === 'mkt-dashboard-alix', 'MCP initialize
 const notif = await fetch(`${BASE}/mcp/${TOKEN}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) });
 ok(notif.status === 202, 'MCP notification -> 202');
 const tools = await rpc('tools/list', {});
-ok(tools.data?.result?.tools?.length === 7, `MCP tools/list (${tools.data?.result?.tools?.length})`);
+ok(tools.data?.result?.tools?.length === 9, `MCP tools/list (${tools.data?.result?.tools?.length})`);
 const bulk = await rpc('tools/call', { name: 'bulk_set', arguments: { module: 'mention-radar', docs: [
   { path: 'mentions/smoke-a', data: { title: 'A', status: 'new', channel: 'web', url: 'https://example.com/a', published: '2026-11-30', outlet: 'Example' } },
   { path: 'radar/state', data: { last_run: '2026-12-01T06:00:00Z', last_found: 1 } }] } });
@@ -62,6 +62,41 @@ const badmod = await rpc('tools/call', { name: 'get_doc', arguments: { module: '
 ok(badmod.data?.result?.isError === true, 'MCP unknown module -> isError');
 await rpc('tools/call', { name: 'delete_doc', arguments: { module: 'mention-radar', path: 'mentions/smoke-a' } });
 await rpc('tools/call', { name: 'delete_doc', arguments: { module: 'mention-radar', path: 'radar/state' } });
+
+// Live modules (plug-in connector)
+const PAGE = '<!doctype html><html><head><title>Smoke tool</title></head><body><script>window.claude.use("db")</script>Hello</body></html>';
+const add = await j('POST', '/api/modules', { title: 'Smoke tool', id: 'smoke-tool', icon: 'chart', description: 'test', html: PAGE });
+ok(add.status === 200 && add.data.id === 'smoke-tool', `POST /api/modules -> ${add.status}`);
+const dup = await j('POST', '/api/modules', { title: 'Smoke tool', id: 'smoke-tool', html: PAGE });
+ok(dup.status === 409, 'adding same id again -> 409');
+const clash = await j('POST', '/api/modules', { title: 'X', id: 'site-fixer', html: PAGE });
+ok(clash.status === 409, 'built-in id refused');
+const reg = await j('GET', '/api/modules');
+ok(reg.data.modules.some((m) => m.id === 'smoke-tool' && m.origin === 'live'), 'registry lists live tool');
+const pg = await fetch(BASE + '/m/smoke-tool/'); const pgText = await pg.text();
+ok(pg.status === 200 && pgText.includes('/shared/claude-shim.js') && pgText.includes('Hello'), 'live page served with shim');
+const redir = await fetch(BASE + '/m/smoke-tool', { redirect: 'manual' });
+ok(redir.status === 302, '/m/<id> redirects to /m/<id>/');
+const docw = await j('PUT', '/api/m/smoke-tool/doc', { path: 'things/a', data: { n: 1 } });
+ok(docw.status === 200, 'live tool gets its own data namespace');
+const meta = await j('PUT', '/api/modules/smoke-tool', { title: 'Smoke tool 2', icon: 'list', keepHtml: true });
+ok(meta.status === 200 && meta.data.replaced, 'metadata edit keeps page');
+const pg2 = await (await fetch(BASE + '/m/smoke-tool/')).text();
+ok(pg2.includes('Hello'), 'page kept after metadata edit');
+const linkAdd = await rpc('tools/call', { name: 'add_module', arguments: { title: 'Smoke link', id: 'smoke-link', url: 'https://example.com/' } });
+ok(!linkAdd.data?.result?.isError, 'MCP add_module (url)');
+const badHtml = await rpc('tools/call', { name: 'add_module', arguments: { title: 'Bad', html: 'just text' } });
+ok(badHtml.data?.result?.isError === true, 'MCP add_module rejects non-page');
+const lm2 = JSON.parse((await rpc('tools/call', { name: 'list_modules', arguments: {} })).data.result.content[0].text);
+ok(lm2.length === 5 && lm2.find((m) => m.id === 'smoke-link')?.kind === 'url', 'MCP list_modules includes live tools');
+const rmBuilt = await j('DELETE', '/api/modules/site-fixer');
+ok(rmBuilt.status === 403, 'built-in tool cannot be removed');
+await j('DELETE', '/api/m/smoke-tool/doc?path=things/a');
+const rm1 = await j('DELETE', '/api/modules/smoke-tool');
+const rm2 = await rpc('tools/call', { name: 'remove_module', arguments: { id: 'smoke-link' } });
+ok(rm1.status === 200 && !rm2.data?.result?.isError, 'remove live tools');
+const gone = await fetch(BASE + '/m/smoke-tool/');
+ok(gone.status === 404, 'removed page -> 404');
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll checks passed');
 process.exit(failed ? 1 : 0);
